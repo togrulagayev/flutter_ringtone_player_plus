@@ -8,6 +8,9 @@ class FakeHostApi extends Fake implements RingtonePlayerHostApi {
   final List<PlatformPlayRequest> requests = [];
   int stopCalls = 0;
   PlatformException? error;
+  bool playing = false;
+  final List<PlatformRingtoneType> soundTypes = [];
+  List<PlatformSystemSound> sounds = [];
 
   @override
   Future<void> play(PlatformPlayRequest request) async {
@@ -19,6 +22,21 @@ class FakeHostApi extends Fake implements RingtonePlayerHostApi {
   Future<void> stop() async {
     if (error case final error?) throw error;
     stopCalls++;
+  }
+
+  @override
+  Future<bool> isPlaying() async {
+    if (error case final error?) throw error;
+    return playing;
+  }
+
+  @override
+  Future<List<PlatformSystemSound>> systemSounds(
+    PlatformRingtoneType type,
+  ) async {
+    if (error case final error?) throw error;
+    soundTypes.add(type);
+    return sounds;
   }
 }
 
@@ -108,6 +126,78 @@ void main() {
         ),
       );
     });
+
+    test('for a URI', () async {
+      await player.play(
+        RingtoneSource.uri(Uri.parse('content://media/internal/audio/1')),
+        const PlaybackOptions(usage: SoundUsage.alarm),
+      );
+
+      expect(
+        hostApi.requests.single,
+        PlatformPlayRequest(
+          sourceType: PlatformSourceType.uri,
+          path: 'content://media/internal/audio/1',
+          gain: 1,
+          looping: false,
+          usage: PlatformSoundUsage.alarm,
+        ),
+      );
+    });
+
+    test('with a timeout in milliseconds', () async {
+      await player.play(
+        const RingtoneSource.system(RingtoneType.ringtone),
+        const PlaybackOptions(timeout: Duration(seconds: 1, milliseconds: 5)),
+      );
+
+      expect(hostApi.requests.single.timeoutMillis, 1005);
+    });
+  });
+
+  test('isPlaying asks the platform', () async {
+    expect(await player.isPlaying(), isFalse);
+
+    hostApi.playing = true;
+
+    expect(await player.isPlaying(), isTrue);
+  });
+
+  group('systemSounds', () {
+    test('turns Android URIs into URI sources', () async {
+      hostApi.sounds = [
+        PlatformSystemSound(
+          title: 'Argon',
+          uri: 'content://media/internal/audio/media/7',
+        ),
+      ];
+
+      expect(await player.systemSounds(RingtoneType.alarm), [
+        SystemSoundInfo(
+          title: 'Argon',
+          source: RingtoneSource.uri(
+            Uri.parse('content://media/internal/audio/media/7'),
+          ),
+        ),
+      ]);
+      expect(hostApi.soundTypes, [PlatformRingtoneType.alarm]);
+    });
+
+    test('turns iOS sounds into system sources of the type', () async {
+      hostApi.sounds = [
+        PlatformSystemSound(title: 'Glass', iosSound: PlatformIosSound.glass),
+      ];
+
+      expect(await player.systemSounds(RingtoneType.notification), [
+        const SystemSoundInfo(
+          title: 'Glass',
+          source: RingtoneSource.system(
+            RingtoneType.notification,
+            iosSound: IosSystemSound.glass,
+          ),
+        ),
+      ]);
+    });
   });
 
   test('volume is squared into a gain', () async {
@@ -154,6 +244,10 @@ void main() {
         RingtoneErrorCode.playbackFailed,
       );
       expect(
+        (await errorFor(errorUnavailable)).code,
+        RingtoneErrorCode.unavailable,
+      );
+      expect(
         (await errorFor('channel-error')).code,
         RingtoneErrorCode.unavailable,
       );
@@ -170,19 +264,19 @@ void main() {
       );
     });
 
-    test('from stop as well', () async {
+    test('from the other calls as well', () async {
       hostApi.error = PlatformException(code: 'channel-error');
-
-      await expectLater(
-        player.stop(),
-        throwsA(
-          isA<RingtoneException>().having(
-            (error) => error.code,
-            'code',
-            RingtoneErrorCode.unavailable,
-          ),
+      final unavailable = throwsA(
+        isA<RingtoneException>().having(
+          (error) => error.code,
+          'code',
+          RingtoneErrorCode.unavailable,
         ),
       );
+
+      await expectLater(player.stop(), unavailable);
+      await expectLater(player.isPlaying(), unavailable);
+      await expectLater(player.systemSounds(RingtoneType.alarm), unavailable);
     });
   });
 

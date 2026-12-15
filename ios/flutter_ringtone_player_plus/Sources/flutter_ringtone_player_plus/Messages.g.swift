@@ -14,6 +14,7 @@ import Foundation
 public let errorSourceNotFound: String = "source-not-found"
 public let errorUnsupportedFormat: String = "unsupported-format"
 public let errorPlaybackFailed: String = "playback-failed"
+public let errorUnavailable: String = "unavailable"
 
 /// Error class for passing custom error details to Dart side.
 final class PigeonError: Error {
@@ -192,6 +193,7 @@ enum PlatformSourceType: Int, CaseIterable {
   case system = 0
   case asset = 1
   case file = 2
+  case uri = 3
 }
 
 enum PlatformRingtoneType: Int, CaseIterable {
@@ -235,7 +237,7 @@ struct PlatformPlayRequest: Hashable, CustomStringConvertible {
   /// Built-in iOS sound to play instead of the default for [ringtoneType].
   var iosSound: PlatformIosSound? = nil
   /// Asset name for [PlatformSourceType.asset], absolute file path for
-  /// [PlatformSourceType.file].
+  /// [PlatformSourceType.file], URI for [PlatformSourceType.uri].
   var path: String? = nil
   /// Package that owns the asset, if it is not the app itself.
   var packageName: String? = nil
@@ -243,6 +245,8 @@ struct PlatformPlayRequest: Hashable, CustomStringConvertible {
   var gain: Double
   var looping: Bool
   var usage: PlatformSoundUsage
+  /// Stops the sound after this many milliseconds. Null means no limit.
+  var timeoutMillis: Int64? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -255,6 +259,7 @@ struct PlatformPlayRequest: Hashable, CustomStringConvertible {
     let gain = pigeonVar_list[5] as! Double
     let looping = pigeonVar_list[6] as! Bool
     let usage = pigeonVar_list[7] as! PlatformSoundUsage
+    let timeoutMillis: Int64? = nilOrValue(pigeonVar_list[8])
 
     return PlatformPlayRequest(
       sourceType: sourceType,
@@ -264,7 +269,8 @@ struct PlatformPlayRequest: Hashable, CustomStringConvertible {
       packageName: packageName,
       gain: gain,
       looping: looping,
-      usage: usage
+      usage: usage,
+      timeoutMillis: timeoutMillis
     )
   }
   func toList() -> [Any?] {
@@ -277,13 +283,14 @@ struct PlatformPlayRequest: Hashable, CustomStringConvertible {
       gain,
       looping,
       usage,
+      timeoutMillis,
     ]
   }
   static func == (lhs: PlatformPlayRequest, rhs: PlatformPlayRequest) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.sourceType, rhs.sourceType) && MessagesPigeonInternal.deepEquals(lhs.ringtoneType, rhs.ringtoneType) && MessagesPigeonInternal.deepEquals(lhs.iosSound, rhs.iosSound) && MessagesPigeonInternal.deepEquals(lhs.path, rhs.path) && MessagesPigeonInternal.deepEquals(lhs.packageName, rhs.packageName) && MessagesPigeonInternal.deepEquals(lhs.gain, rhs.gain) && MessagesPigeonInternal.deepEquals(lhs.looping, rhs.looping) && MessagesPigeonInternal.deepEquals(lhs.usage, rhs.usage)
+    return MessagesPigeonInternal.deepEquals(lhs.sourceType, rhs.sourceType) && MessagesPigeonInternal.deepEquals(lhs.ringtoneType, rhs.ringtoneType) && MessagesPigeonInternal.deepEquals(lhs.iosSound, rhs.iosSound) && MessagesPigeonInternal.deepEquals(lhs.path, rhs.path) && MessagesPigeonInternal.deepEquals(lhs.packageName, rhs.packageName) && MessagesPigeonInternal.deepEquals(lhs.gain, rhs.gain) && MessagesPigeonInternal.deepEquals(lhs.looping, rhs.looping) && MessagesPigeonInternal.deepEquals(lhs.usage, rhs.usage) && MessagesPigeonInternal.deepEquals(lhs.timeoutMillis, rhs.timeoutMillis)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -296,10 +303,58 @@ struct PlatformPlayRequest: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: gain, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: looping, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: usage, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: timeoutMillis, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformPlayRequest(sourceType: \(String(describing: sourceType)), ringtoneType: \(String(describing: ringtoneType)), iosSound: \(String(describing: iosSound)), path: \(String(describing: path)), packageName: \(String(describing: packageName)), gain: \(String(describing: gain)), looping: \(String(describing: looping)), usage: \(String(describing: usage)))"
+    return "PlatformPlayRequest(sourceType: \(String(describing: sourceType)), ringtoneType: \(String(describing: ringtoneType)), iosSound: \(String(describing: iosSound)), path: \(String(describing: path)), packageName: \(String(describing: packageName)), gain: \(String(describing: gain)), looping: \(String(describing: looping)), usage: \(String(describing: usage)), timeoutMillis: \(String(describing: timeoutMillis)))"
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct PlatformSystemSound: Hashable, CustomStringConvertible {
+  var title: String
+  /// The URI of the sound on Android.
+  var uri: String? = nil
+  /// The built-in sound on iOS.
+  var iosSound: PlatformIosSound? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformSystemSound? {
+    let title = pigeonVar_list[0] as! String
+    let uri: String? = nilOrValue(pigeonVar_list[1])
+    let iosSound: PlatformIosSound? = nilOrValue(pigeonVar_list[2])
+
+    return PlatformSystemSound(
+      title: title,
+      uri: uri,
+      iosSound: iosSound
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      title,
+      uri,
+      iosSound,
+    ]
+  }
+  static func == (lhs: PlatformSystemSound, rhs: PlatformSystemSound) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.title, rhs.title) && MessagesPigeonInternal.deepEquals(lhs.uri, rhs.uri) && MessagesPigeonInternal.deepEquals(lhs.iosSound, rhs.iosSound)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformSystemSound")
+    MessagesPigeonInternal.deepHash(value: title, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: uri, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: iosSound, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformSystemSound(title: \(String(describing: title)), uri: \(String(describing: uri)), iosSound: \(String(describing: iosSound)))"
   }
 }
 
@@ -338,6 +393,8 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
       return nil
     case 134:
       return PlatformPlayRequest.fromList(self.readValue() as! [Any?])
+    case 135:
+      return PlatformSystemSound.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -363,6 +420,9 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
       super.writeValue(value.rawValue)
     } else if let value = value as? PlatformPlayRequest {
       super.writeByte(134)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformSystemSound {
+      super.writeByte(135)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -391,6 +451,8 @@ var messagesPigeonMethodCodec = FlutterStandardMethodCodec(readerWriter: Message
 protocol RingtonePlayerHostApi {
   func play(request: PlatformPlayRequest) async throws
   func stop() throws
+  func isPlaying() throws -> Bool
+  func systemSounds(type: PlatformRingtoneType) async throws -> [PlatformSystemSound]
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -428,6 +490,36 @@ class RingtonePlayerHostApiSetup {
       }
     } else {
       stopChannel.setMessageHandler(nil)
+    }
+    let isPlayingChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.flutter_ringtone_player_plus.RingtonePlayerHostApi.isPlaying\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      isPlayingChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.isPlaying()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      isPlayingChannel.setMessageHandler(nil)
+    }
+    let systemSoundsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.flutter_ringtone_player_plus.RingtonePlayerHostApi.systemSounds\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      systemSoundsChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let typeArg = args[0] as! PlatformRingtoneType
+        Task { @MainActor in
+          do {
+            let result = try await api.systemSounds(type: typeArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      systemSoundsChannel.setMessageHandler(nil)
     }
   }
 }

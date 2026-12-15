@@ -12,6 +12,7 @@ import 'package:meta/meta.dart' show immutable, protected, visibleForTesting;
 const String errorSourceNotFound = 'source-not-found';
 const String errorUnsupportedFormat = 'unsupported-format';
 const String errorPlaybackFailed = 'playback-failed';
+const String errorUnavailable = 'unavailable';
 
 Object? _extractReplyValueOrThrow(
   List<Object?>? replyList,
@@ -101,7 +102,7 @@ int _deepHash(Object? value) {
   return value.hashCode;
 }
 
-enum PlatformSourceType { system, asset, file }
+enum PlatformSourceType { system, asset, file, uri }
 
 enum PlatformRingtoneType { alarm, notification, ringtone }
 
@@ -134,6 +135,7 @@ class PlatformPlayRequest {
     required this.gain,
     required this.looping,
     required this.usage,
+    this.timeoutMillis,
   });
 
   PlatformSourceType sourceType;
@@ -144,7 +146,7 @@ class PlatformPlayRequest {
   PlatformIosSound? iosSound;
 
   /// Asset name for [PlatformSourceType.asset], absolute file path for
-  /// [PlatformSourceType.file].
+  /// [PlatformSourceType.file], URI for [PlatformSourceType.uri].
   String? path;
 
   /// Package that owns the asset, if it is not the app itself.
@@ -157,6 +159,9 @@ class PlatformPlayRequest {
 
   PlatformSoundUsage usage;
 
+  /// Stops the sound after this many milliseconds. Null means no limit.
+  int? timeoutMillis;
+
   List<Object?> _toList() {
     return <Object?>[
       sourceType,
@@ -167,6 +172,7 @@ class PlatformPlayRequest {
       gain,
       looping,
       usage,
+      timeoutMillis,
     ];
   }
 
@@ -185,6 +191,7 @@ class PlatformPlayRequest {
       gain: result[5]! as double,
       looping: result[6]! as bool,
       usage: result[7]! as PlatformSoundUsage,
+      timeoutMillis: result[8] as int?,
     );
   }
 
@@ -204,7 +211,8 @@ class PlatformPlayRequest {
         _deepEquals(packageName, other.packageName) &&
         _deepEquals(gain, other.gain) &&
         _deepEquals(looping, other.looping) &&
-        _deepEquals(usage, other.usage);
+        _deepEquals(usage, other.usage) &&
+        _deepEquals(timeoutMillis, other.timeoutMillis);
   }
 
   @override
@@ -213,7 +221,59 @@ class PlatformPlayRequest {
 
   @override
   String toString() {
-    return 'PlatformPlayRequest(sourceType: $sourceType, ringtoneType: $ringtoneType, iosSound: $iosSound, path: $path, packageName: $packageName, gain: $gain, looping: $looping, usage: $usage)';
+    return 'PlatformPlayRequest(sourceType: $sourceType, ringtoneType: $ringtoneType, iosSound: $iosSound, path: $path, packageName: $packageName, gain: $gain, looping: $looping, usage: $usage, timeoutMillis: $timeoutMillis)';
+  }
+}
+
+class PlatformSystemSound {
+  PlatformSystemSound({required this.title, this.uri, this.iosSound});
+
+  String title;
+
+  /// The URI of the sound on Android.
+  String? uri;
+
+  /// The built-in sound on iOS.
+  PlatformIosSound? iosSound;
+
+  List<Object?> _toList() {
+    return <Object?>[title, uri, iosSound];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlatformSystemSound decode(Object result) {
+    result as List<Object?>;
+    return PlatformSystemSound(
+      title: result[0]! as String,
+      uri: result[1] as String?,
+      iosSound: result[2] as PlatformIosSound?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformSystemSound || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(title, other.title) &&
+        _deepEquals(uri, other.uri) &&
+        _deepEquals(iosSound, other.iosSound);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformSystemSound(title: $title, uri: $uri, iosSound: $iosSound)';
   }
 }
 
@@ -242,6 +302,9 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PlatformPlayRequest) {
       buffer.putUint8(134);
       writeValue(buffer, value.encode());
+    } else if (value is PlatformSystemSound) {
+      buffer.putUint8(135);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -267,6 +330,8 @@ class _PigeonCodec extends StandardMessageCodec {
         return value == null ? null : PlatformPlaybackState.values[value];
       case 134:
         return PlatformPlayRequest.decode(readValue(buffer)!);
+      case 135:
+        return PlatformSystemSound.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -328,6 +393,46 @@ class RingtonePlayerHostApi {
       pigeonVar_channelName,
       isNullValid: true,
     );
+  }
+
+  Future<bool> isPlaying() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.flutter_ringtone_player_plus.RingtonePlayerHostApi.isPlaying$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
+  Future<List<PlatformSystemSound>> systemSounds(
+    PlatformRingtoneType type,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.flutter_ringtone_player_plus.RingtonePlayerHostApi.systemSounds$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[type],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<PlatformSystemSound>();
   }
 }
 

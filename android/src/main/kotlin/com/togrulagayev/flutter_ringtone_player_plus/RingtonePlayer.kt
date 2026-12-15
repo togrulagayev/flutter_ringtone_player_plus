@@ -1,12 +1,16 @@
 package com.togrulagayev.flutter_ringtone_player_plus
 
+import android.content.ContentUris
 import android.content.Context
 import android.content.res.AssetFileDescriptor
+import android.database.Cursor
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import java.io.File
 import java.io.FileNotFoundException
@@ -25,9 +29,14 @@ internal class RingtonePlayer(
     private val listener: PlaybackListener,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val createMediaPlayer: () -> MediaPlayer = ::MediaPlayer,
+    private val querySounds: (Int) -> Cursor? = { type ->
+        RingtoneManager(context).apply { setType(type) }.cursor
+    },
 ) : RingtonePlayerHostApi {
 
     private val audioFocus = AudioFocus(context.getSystemService(AudioManager::class.java)) { stop() }
+    private val handler = Handler(Looper.getMainLooper())
+    private val timeout = Runnable { stop() }
     private var mediaPlayer: MediaPlayer? = null
     private var pendingStart: CancellableContinuation<Unit>? = null
     private var started = false
@@ -68,6 +77,7 @@ internal class RingtonePlayer(
                 audioFocus.request(request.usage, attributes)
                 it.start()
                 started = true
+                request.timeoutMillis?.let { handler.postDelayed(timeout, it) }
                 listener.onStateChanged(PlatformPlaybackState.PLAYING)
                 continuation.resume(Unit)
             }
@@ -92,6 +102,28 @@ internal class RingtonePlayer(
         release()
     }
 
+    override fun isPlaying(): Boolean = started
+
+    override suspend fun systemSounds(type: PlatformRingtoneType): List<PlatformSystemSound> =
+        withContext(ioDispatcher) {
+            querySounds(ringtoneManagerType(type))?.use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        val uri = ContentUris.withAppendedId(
+                            Uri.parse(cursor.getString(RingtoneManager.URI_COLUMN_INDEX)),
+                            cursor.getLong(RingtoneManager.ID_COLUMN_INDEX),
+                        )
+                        add(
+                            PlatformSystemSound(
+                                title = cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX).orEmpty(),
+                                uri = uri.toString(),
+                            ),
+                        )
+                    }
+                }
+            }.orEmpty()
+        }
+
     fun dispose() {
         requestId++
         release(notifyStopped = false)
@@ -104,6 +136,7 @@ internal class RingtonePlayer(
         }
         val player = mediaPlayer ?: return
         mediaPlayer = null
+        handler.removeCallbacks(timeout)
         player.release()
         audioFocus.abandon()
         if (started) {
@@ -122,14 +155,11 @@ internal class RingtonePlayer(
             }
             Source.Path(file.path)
         }
+        PlatformSourceType.URI -> Source.Content(Uri.parse(requireNotNull(request.path)))
     }
 
     private fun defaultSoundUri(type: PlatformRingtoneType): Uri {
-        val ringtoneManagerType = when (type) {
-            PlatformRingtoneType.ALARM -> RingtoneManager.TYPE_ALARM
-            PlatformRingtoneType.NOTIFICATION -> RingtoneManager.TYPE_NOTIFICATION
-            PlatformRingtoneType.RINGTONE -> RingtoneManager.TYPE_RINGTONE
-        }
+        val ringtoneManagerType = ringtoneManagerType(type)
         if (RingtoneManager.getActualDefaultRingtoneUri(context, ringtoneManagerType) != null) {
             return RingtoneManager.getDefaultUri(ringtoneManagerType)
         }
@@ -187,6 +217,12 @@ internal class RingtonePlayer(
     }
 
     companion object {
+        fun ringtoneManagerType(type: PlatformRingtoneType): Int = when (type) {
+            PlatformRingtoneType.ALARM -> RingtoneManager.TYPE_ALARM
+            PlatformRingtoneType.NOTIFICATION -> RingtoneManager.TYPE_NOTIFICATION
+            PlatformRingtoneType.RINGTONE -> RingtoneManager.TYPE_RINGTONE
+        }
+
         fun audioAttributes(usage: PlatformSoundUsage): AudioAttributes =
             AudioAttributes.Builder()
                 .setUsage(

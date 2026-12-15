@@ -8,6 +8,8 @@ class FakeRingtonePlayerPlatform extends RingtonePlayerPlatform
   final List<(RingtoneSource, PlaybackOptions)> played = [];
   int stopCalls = 0;
   Stream<PlaybackState> states = const Stream.empty();
+  bool playing = false;
+  List<SystemSoundInfo> sounds = const [];
 
   @override
   Future<void> play(RingtoneSource source, PlaybackOptions options) async {
@@ -19,6 +21,30 @@ class FakeRingtonePlayerPlatform extends RingtonePlayerPlatform
 
   @override
   Stream<PlaybackState> get stateChanges => states;
+
+  @override
+  Future<bool> isPlaying() async => playing;
+
+  @override
+  Future<List<SystemSoundInfo>> systemSounds(RingtoneType type) async => [
+    for (final sound in sounds)
+      if (sound.source case SystemRingtoneSource(
+        type: final soundType,
+      ) when soundType == type)
+        sound,
+  ];
+}
+
+class LegacyPlatform extends RingtonePlayerPlatform
+    with MockPlatformInterfaceMixin {
+  @override
+  Future<void> play(RingtoneSource source, PlaybackOptions options) async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Stream<PlaybackState> get stateChanges => const Stream.empty();
 }
 
 void main() {
@@ -77,6 +103,51 @@ void main() {
       const RingtoneSource.system(RingtoneType.ringtone),
       const PlaybackOptions(),
     ));
+  });
+
+  test('play rejects a timeout that is not positive', () async {
+    for (final timeout in [Duration.zero, const Duration(seconds: -1)]) {
+      await expectLater(
+        player.play(
+          const RingtoneSource.system(RingtoneType.alarm),
+          options: PlaybackOptions(timeout: timeout),
+        ),
+        throwsArgumentError,
+      );
+    }
+    expect(platform.played, isEmpty);
+  });
+
+  test('isPlaying comes from the platform', () async {
+    expect(await player.isPlaying(), isFalse);
+
+    platform.playing = true;
+
+    expect(await player.isPlaying(), isTrue);
+  });
+
+  test('systemSounds comes from the platform', () async {
+    const glass = SystemSoundInfo(
+      title: 'Glass',
+      source: RingtoneSource.system(
+        RingtoneType.notification,
+        iosSound: IosSystemSound.glass,
+      ),
+    );
+    platform.sounds = [glass];
+
+    expect(await player.systemSounds(RingtoneType.notification), [glass]);
+    expect(await player.systemSounds(RingtoneType.alarm), isEmpty);
+  });
+
+  test('a platform without the new calls throws UnimplementedError', () {
+    RingtonePlayerPlatform.instance = LegacyPlatform();
+
+    expect(player.isPlaying, throwsUnimplementedError);
+    expect(
+      () => player.systemSounds(RingtoneType.alarm),
+      throwsUnimplementedError,
+    );
   });
 
   test('stop reaches the platform', () async {

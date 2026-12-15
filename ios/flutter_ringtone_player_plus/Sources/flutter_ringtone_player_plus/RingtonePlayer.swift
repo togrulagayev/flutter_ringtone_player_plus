@@ -14,6 +14,7 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
   private let listener: PlaybackListener
   private let session: AVAudioSession
   private var player: AVAudioPlayer?
+  private var timeout: DispatchWorkItem?
 
   init(
     assetPath: @escaping (String, String?) -> String?,
@@ -66,11 +67,26 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
       throw PigeonError(code: errorPlaybackFailed, message: "AVAudioPlayer could not start playback", details: nil)
     }
     self.player = player
+    if let millis = request.timeoutMillis {
+      let timeout = DispatchWorkItem { [weak self] in self?.release(notifyStopped: true) }
+      self.timeout = timeout
+      DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(millis)), execute: timeout)
+    }
     listener.onStateChanged(.playing)
   }
 
   func stop() throws {
     release(notifyStopped: true)
+  }
+
+  func isPlaying() throws -> Bool {
+    player != nil
+  }
+
+  func systemSounds(type: PlatformRingtoneType) async throws -> [PlatformSystemSound] {
+    PlatformIosSound.allCases
+      .filter { FileManager.default.isReadableFile(atPath: Self.url(for: $0).path) }
+      .map { PlatformSystemSound(title: Self.title(for: $0), iosSound: $0) }
   }
 
   func dispose() {
@@ -80,6 +96,7 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
   private func release(notifyStopped: Bool, deactivateSession shouldDeactivate: Bool = true) {
     guard let player else { return }
     self.player = nil
+    cancelTimeout()
     player.delegate = nil
     player.stop()
     if shouldDeactivate { deactivateSession() }
@@ -97,6 +114,11 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
     DispatchQueue.main.async { [weak self] in self?.release(notifyStopped: true) }
   }
 
+  private func cancelTimeout() {
+    timeout?.cancel()
+    timeout = nil
+  }
+
   private func deactivateSession() {
     try? session.setActive(false, options: .notifyOthersOnDeactivation)
   }
@@ -107,8 +129,7 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
       guard let type = request.ringtoneType else {
         throw PigeonError(code: errorPlaybackFailed, message: "Missing ringtone type", details: nil)
       }
-      let sound = request.iosSound ?? Self.defaultIosSound(for: type)
-      let url = Self.systemSoundsDirectory.appendingPathComponent(Self.soundFile(for: sound))
+      let url = Self.url(for: request.iosSound ?? Self.defaultIosSound(for: type))
       return try readableFile(url.path, notFound: "System sound \(url.lastPathComponent) is not available")
     case .asset:
       guard let name = request.path, let path = assetPath(name, request.packageName) else {
@@ -118,6 +139,12 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
     case .file:
       let path = request.path ?? ""
       return try readableFile(path, notFound: "Cannot read file \(path)")
+    case .uri:
+      let uri = request.path ?? ""
+      guard let url = URL(string: uri), url.isFileURL else {
+        throw PigeonError(code: errorUnavailable, message: "iOS plays only file:// URIs, not \(uri)", details: nil)
+      }
+      return try readableFile(url.path, notFound: "Cannot read file \(url.path)")
     }
   }
 
@@ -133,6 +160,27 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
     case .alarm: return .alarm
     case .notification: return .triTone
     case .ringtone: return .electronic
+    }
+  }
+
+  static func url(for sound: PlatformIosSound) -> URL {
+    systemSoundsDirectory.appendingPathComponent(soundFile(for: sound))
+  }
+
+  static func title(for sound: PlatformIosSound) -> String {
+    switch sound {
+    case .newMail: return "New Mail"
+    case .mailSent: return "Mail Sent"
+    case .receivedMessage: return "Received Message"
+    case .sentMessage: return "Sent Message"
+    case .alarm: return "Alarm"
+    case .lowPower: return "Low Power"
+    case .triTone: return "Tri-tone"
+    case .chime: return "Chime"
+    case .glass: return "Glass"
+    case .horn: return "Horn"
+    case .bell: return "Bell"
+    case .electronic: return "Electronic"
     }
   }
 
@@ -169,6 +217,7 @@ extension RingtonePlayer: AVAudioPlayerDelegate {
     DispatchQueue.main.async { [weak self] in
       guard let self, player === self.player else { return }
       self.player = nil
+      self.cancelTimeout()
       self.deactivateSession()
       if flag {
         self.listener.onStateChanged(.completed)
@@ -183,6 +232,7 @@ extension RingtonePlayer: AVAudioPlayerDelegate {
     DispatchQueue.main.async { [weak self] in
       guard let self, player === self.player else { return }
       self.player = nil
+      self.cancelTimeout()
       self.deactivateSession()
       self.listener.onError(
         PigeonError(code: errorUnsupportedFormat, message: error?.localizedDescription, details: nil))

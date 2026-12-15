@@ -23,6 +23,7 @@ import kotlin.coroutines.resumeWithException
 const val errorSourceNotFound: String = "source-not-found"
 const val errorUnsupportedFormat: String = "unsupported-format"
 const val errorPlaybackFailed: String = "playback-failed"
+const val errorUnavailable: String = "unavailable"
 private object MessagesPigeonUtils {
 
   fun wrapResult(result: Any?): List<Any?> {
@@ -205,7 +206,8 @@ class FlutterError (
 enum class PlatformSourceType(val raw: Int) {
   SYSTEM(0),
   ASSET(1),
-  FILE(2);
+  FILE(2),
+  URI(3);
 
   companion object {
     private val pigeonValues = values()
@@ -290,7 +292,7 @@ data class PlatformPlayRequest (
   val iosSound: PlatformIosSound? = null,
   /**
    * Asset name for [PlatformSourceType.asset], absolute file path for
-   * [PlatformSourceType.file].
+   * [PlatformSourceType.file], URI for [PlatformSourceType.uri].
    */
   val path: String? = null,
   /** Package that owns the asset, if it is not the app itself. */
@@ -298,7 +300,9 @@ data class PlatformPlayRequest (
   /** Linear amplitude between 0.0 and 1.0. */
   val gain: Double,
   val looping: Boolean,
-  val usage: PlatformSoundUsage
+  val usage: PlatformSoundUsage,
+  /** Stops the sound after this many milliseconds. Null means no limit. */
+  val timeoutMillis: Long? = null
 )
  {
   companion object {
@@ -311,7 +315,8 @@ data class PlatformPlayRequest (
       val gain = pigeonVar_list[5] as Double
       val looping = pigeonVar_list[6] as Boolean
       val usage = pigeonVar_list[7] as PlatformSoundUsage
-      return PlatformPlayRequest(sourceType, ringtoneType, iosSound, path, packageName, gain, looping, usage)
+      val timeoutMillis = pigeonVar_list[8] as Long?
+      return PlatformPlayRequest(sourceType, ringtoneType, iosSound, path, packageName, gain, looping, usage, timeoutMillis)
     }
   }
   fun toList(): List<Any?> {
@@ -324,6 +329,7 @@ data class PlatformPlayRequest (
       gain,
       looping,
       usage,
+      timeoutMillis,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -334,7 +340,7 @@ data class PlatformPlayRequest (
       return true
     }
     val other = other as PlatformPlayRequest
-    return MessagesPigeonUtils.deepEquals(this.sourceType, other.sourceType) && MessagesPigeonUtils.deepEquals(this.ringtoneType, other.ringtoneType) && MessagesPigeonUtils.deepEquals(this.iosSound, other.iosSound) && MessagesPigeonUtils.deepEquals(this.path, other.path) && MessagesPigeonUtils.deepEquals(this.packageName, other.packageName) && MessagesPigeonUtils.deepEquals(this.gain, other.gain) && MessagesPigeonUtils.deepEquals(this.looping, other.looping) && MessagesPigeonUtils.deepEquals(this.usage, other.usage)
+    return MessagesPigeonUtils.deepEquals(this.sourceType, other.sourceType) && MessagesPigeonUtils.deepEquals(this.ringtoneType, other.ringtoneType) && MessagesPigeonUtils.deepEquals(this.iosSound, other.iosSound) && MessagesPigeonUtils.deepEquals(this.path, other.path) && MessagesPigeonUtils.deepEquals(this.packageName, other.packageName) && MessagesPigeonUtils.deepEquals(this.gain, other.gain) && MessagesPigeonUtils.deepEquals(this.looping, other.looping) && MessagesPigeonUtils.deepEquals(this.usage, other.usage) && MessagesPigeonUtils.deepEquals(this.timeoutMillis, other.timeoutMillis)
   }
 
   override fun hashCode(): Int {
@@ -347,10 +353,58 @@ data class PlatformPlayRequest (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.gain)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.looping)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.usage)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.timeoutMillis)
     return result
   }
   override fun toString(): String {
-    return "PlatformPlayRequest(sourceType=$sourceType, ringtoneType=$ringtoneType, iosSound=$iosSound, path=$path, packageName=$packageName, gain=$gain, looping=$looping, usage=$usage)"
+    return "PlatformPlayRequest(sourceType=$sourceType, ringtoneType=$ringtoneType, iosSound=$iosSound, path=$path, packageName=$packageName, gain=$gain, looping=$looping, usage=$usage, timeoutMillis=$timeoutMillis)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class PlatformSystemSound (
+  val title: String,
+  /** The URI of the sound on Android. */
+  val uri: String? = null,
+  /** The built-in sound on iOS. */
+  val iosSound: PlatformIosSound? = null
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PlatformSystemSound {
+      val title = pigeonVar_list[0] as String
+      val uri = pigeonVar_list[1] as String?
+      val iosSound = pigeonVar_list[2] as PlatformIosSound?
+      return PlatformSystemSound(title, uri, iosSound)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      title,
+      uri,
+      iosSound,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PlatformSystemSound
+    return MessagesPigeonUtils.deepEquals(this.title, other.title) && MessagesPigeonUtils.deepEquals(this.uri, other.uri) && MessagesPigeonUtils.deepEquals(this.iosSound, other.iosSound)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.title)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.uri)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.iosSound)
+    return result
+  }
+  override fun toString(): String {
+    return "PlatformSystemSound(title=$title, uri=$uri, iosSound=$iosSound)"
   }
 }
 private open class MessagesPigeonCodec : StandardMessageCodec() {
@@ -386,6 +440,11 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
           PlatformPlayRequest.fromList(it)
         }
       }
+      135.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PlatformSystemSound.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -415,6 +474,10 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         stream.write(134)
         writeValue(stream, value.toList())
       }
+      is PlatformSystemSound -> {
+        stream.write(135)
+        writeValue(stream, value.toList())
+      }
       else -> super.writeValue(stream, value)
     }
   }
@@ -427,6 +490,8 @@ val MessagesPigeonMethodCodec = StandardMethodCodec(MessagesPigeonCodec())
 interface RingtonePlayerHostApi {
   suspend fun play(request: PlatformPlayRequest)
   fun stop()
+  fun isPlaying(): Boolean
+  suspend fun systemSounds(type: PlatformRingtoneType): List<PlatformSystemSound>
 
   companion object {
     /** The codec used by RingtonePlayerHostApi. */
@@ -468,6 +533,40 @@ interface RingtonePlayerHostApi {
               MessagesPigeonUtils.wrapError(exception)
             }
             reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.flutter_ringtone_player_plus.RingtonePlayerHostApi.isPlaying$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.isPlaying())
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.flutter_ringtone_player_plus.RingtonePlayerHostApi.systemSounds$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val typeArg = args[0] as PlatformRingtoneType
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.systemSounds(typeArg))
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
           }
         } else {
           channel.setMessageHandler(null)

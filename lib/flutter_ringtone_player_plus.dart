@@ -12,4 +12,6 @@ export 'src/ringtone_source.dart'
         IosSystemSound,
         RingtoneSource,
         RingtoneType,
-        SystemRingtoneSource;
+        SystemRingtoneSource,
+        UriRingtoneSource;
+export 'src/system_sound_info.dart' show SystemSoundInfo;

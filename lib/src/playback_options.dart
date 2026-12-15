@@ -23,7 +23,12 @@ enum SoundUsage {
 @immutable
 class PlaybackOptions {
   /// Creates playback options.
-  const PlaybackOptions({this.volume = 1.0, this.looping = false, this.usage});
+  const PlaybackOptions({
+    this.volume = 1.0,
+    this.looping = false,
+    this.usage,
+    this.timeout,
+  });
 
   /// Loudness from 0.0 (silent) to 1.0 (full), relative to the device volume
   /// for [usage].
@@ -42,6 +47,12 @@ class PlaybackOptions {
   /// [SoundUsage.notification] for everything else.
   final SoundUsage? usage;
 
+  /// How long the sound can play before it stops, or null for no limit.
+  ///
+  /// When the time is over, the sound stops as if [RingtonePlayer.stop] was
+  /// called. Use it to limit how long an alarm or a ringtone loops.
+  final Duration? timeout;
+
   /// The [SoundUsage] that applies when playing [source]: [usage] if set,
   /// otherwise the default for that source.
   SoundUsage usageFor(RingtoneSource source) =>
@@ -58,12 +69,14 @@ class PlaybackOptions {
       other is PlaybackOptions &&
       other.volume == volume &&
       other.looping == looping &&
-      other.usage == usage;
+      other.usage == usage &&
+      other.timeout == timeout;
 
   @override
-  int get hashCode => Object.hash(volume, looping, usage);
+  int get hashCode => Object.hash(volume, looping, usage, timeout);
 
   @override
   String toString() =>
-      'PlaybackOptions(volume: $volume, looping: $looping, usage: ${usage?.name})';
+      'PlaybackOptions(volume: $volume, looping: $looping, '
+      'usage: ${usage?.name}${timeout == null ? '' : ', timeout: $timeout'})';
 }

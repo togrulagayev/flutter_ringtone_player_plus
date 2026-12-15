@@ -4,6 +4,7 @@ import 'pigeon_ringtone_player.dart';
 import 'playback_options.dart';
 import 'playback_state.dart';
 import 'ringtone_source.dart';
+import 'system_sound_info.dart';
 
 /// The interface that platform implementations of this plugin extend.
 ///
@@ -33,4 +34,18 @@ abstract class RingtonePlayerPlatform extends PlatformInterface {
 
   /// Playback events for sounds started through this interface.
   Stream<PlaybackState> get stateChanges;
+
+  /// Whether a sound is playing.
+  ///
+  /// The default implementation throws an [UnimplementedError], so existing
+  /// subclasses keep compiling.
+  Future<bool> isPlaying() =>
+      throw UnimplementedError('isPlaying() has not been implemented.');
+
+  /// The sounds that the device offers for [type].
+  ///
+  /// The default implementation throws an [UnimplementedError], so existing
+  /// subclasses keep compiling.
+  Future<List<SystemSoundInfo>> systemSounds(RingtoneType type) =>
+      throw UnimplementedError('systemSounds() has not been implemented.');
 }
