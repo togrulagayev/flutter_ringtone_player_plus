@@ -248,6 +248,76 @@ final class RingtonePlayerTests: XCTestCase {
   }
 }
 
+@MainActor
+final class SharedPlayerTests: XCTestCase {
+  private let shared = SharedPlayer()
+  private let ui = RecordingListener()
+  private let background = RecordingListener()
+
+  override func tearDown() async throws {
+    shared.detach(listener: ui)
+    shared.detach(listener: background)
+  }
+
+  func testEnginesShareOnePlayer() {
+    let first = shared.attach(listener: ui) { _, _ in nil }
+    let second = shared.attach(listener: background) { _, _ in nil }
+
+    XCTAssertTrue(first === second)
+  }
+
+  func testEveryEngineGetsTheEvents() async throws {
+    let player = shared.attach(listener: ui) { _, _ in nil }
+    _ = shared.attach(listener: background) { _, _ in nil }
+
+    try await player.play(request: loopingRequest())
+    try player.stop()
+
+    XCTAssertEqual(ui.states, [.playing, .stopped])
+    XCTAssertEqual(background.states, [.playing, .stopped])
+  }
+
+  func testTheSoundPlaysUntilTheLastEngineDetaches() async throws {
+    let player = shared.attach(listener: background) { _, _ in nil }
+    _ = shared.attach(listener: ui) { _, _ in nil }
+    try await player.play(request: loopingRequest())
+
+    shared.detach(listener: background)
+    XCTAssertTrue(try player.isPlaying())
+    XCTAssertEqual(ui.states, [.playing])
+
+    shared.detach(listener: ui)
+    XCTAssertFalse(try player.isPlaying())
+    XCTAssertEqual(ui.states, [.playing])
+  }
+
+  func testAssetsResolveThroughAnEngineThatIsStillAttached() async throws {
+    let asset = makeWav(seconds: 1).path
+    let player = shared.attach(listener: background) { _, _ in nil }
+    _ = shared.attach(listener: ui) { name, _ in name == "assets/bell.wav" ? asset : nil }
+    shared.detach(listener: background)
+
+    try await player.play(request: PlatformPlayRequest(
+      sourceType: .asset, path: "assets/bell.wav", gain: 1, looping: false, usage: .notification))
+
+    XCTAssertEqual(ui.states, [.playing])
+  }
+
+  func testAnEngineAfterTheLastOneDetachedGetsANewPlayer() {
+    let first = shared.attach(listener: ui) { _, _ in nil }
+    shared.detach(listener: ui)
+
+    let second = shared.attach(listener: ui) { _, _ in nil }
+
+    XCTAssertFalse(first === second)
+  }
+
+  private func loopingRequest() -> PlatformPlayRequest {
+    PlatformPlayRequest(
+      sourceType: .file, path: makeWav(seconds: 1).path, gain: 1, looping: true, usage: .notification)
+  }
+}
+
 private final class RecordingListener: PlaybackListener {
   var states: [PlatformPlaybackState] = []
   var statesOffMainThread: [PlatformPlaybackState] = []
