@@ -26,7 +26,8 @@ enum DemoSound {
   notification('Notification'),
   ringtone('Ringtone'),
   asset('Asset'),
-  file('File');
+  file('File'),
+  device('Device sound');
 
   const DemoSound(this.label);
 
@@ -44,12 +45,16 @@ class PlayerPage extends StatefulWidget {
 
 class _PlayerPageState extends State<PlayerPage> {
   static const _chimeAsset = 'assets/sounds/chime.wav';
+  static const _timeouts = [null, Duration(seconds: 5), Duration(seconds: 30)];
 
   late final StreamSubscription<PlaybackState> _states;
   DemoSound _sound = DemoSound.alarm;
   double _volume = 1;
   bool _looping = false;
   SoundUsage? _usage;
+  Duration? _timeout;
+  List<SystemSoundInfo>? _deviceSounds;
+  SystemSoundInfo? _deviceSound;
   PlaybackState? _state;
   String? _error;
 
@@ -79,7 +84,23 @@ class _PlayerPageState extends State<PlayerPage> {
     DemoSound.ringtone => const RingtoneSource.system(RingtoneType.ringtone),
     DemoSound.asset => const RingtoneSource.asset(_chimeAsset),
     DemoSound.file => RingtoneSource.file(await _chimeFile()),
+    DemoSound.device =>
+      _deviceSound?.source ??
+          const RingtoneSource.system(RingtoneType.ringtone),
   };
+
+  Future<void> _selectSound(DemoSound sound) async {
+    setState(() => _sound = sound);
+    if (sound != DemoSound.device || _deviceSounds != null) return;
+    await _run(() async {
+      final sounds = await widget.player.systemSounds(RingtoneType.ringtone);
+      if (!mounted) return;
+      setState(() {
+        _deviceSounds = sounds;
+        _deviceSound = sounds.firstOrNull;
+      });
+    });
+  }
 
   Future<String> _chimeFile() async {
     final directory = await getApplicationDocumentsDirectory();
@@ -98,6 +119,7 @@ class _PlayerPageState extends State<PlayerPage> {
         volume: _volume,
         looping: _looping,
         usage: _usage,
+        timeout: _timeout,
       ),
     );
   });
@@ -131,10 +153,23 @@ class _PlayerPageState extends State<PlayerPage> {
                   key: ValueKey(sound),
                   label: Text(sound.label),
                   selected: _sound == sound,
-                  onSelected: (_) => setState(() => _sound = sound),
+                  onSelected: (_) => _selectSound(sound),
                 ),
             ],
           ),
+          if (_sound == DemoSound.device)
+            if (_deviceSounds case final sounds?)
+              DropdownButton<SystemSoundInfo>(
+                key: const ValueKey('device-sound'),
+                isExpanded: true,
+                value: _deviceSound,
+                hint: const Text('No sounds on this device'),
+                items: [
+                  for (final sound in sounds)
+                    DropdownMenuItem(value: sound, child: Text(sound.title)),
+                ],
+                onChanged: (sound) => setState(() => _deviceSound = sound),
+              ),
           const SizedBox(height: 24),
           Text(
             'Volume ${(_volume * 100).round()}%',
@@ -168,6 +203,23 @@ class _PlayerPageState extends State<PlayerPage> {
                   label: Text(_capitalize(usage.name)),
                   selected: _usage == usage,
                   onSelected: (_) => setState(() => _usage = usage),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text('Stop after', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final timeout in _timeouts)
+                ChoiceChip(
+                  label: Text(
+                    timeout == null ? 'No limit' : '${timeout.inSeconds} s',
+                  ),
+                  selected: _timeout == timeout,
+                  onSelected: (_) => setState(() => _timeout = timeout),
                 ),
             ],
           ),
