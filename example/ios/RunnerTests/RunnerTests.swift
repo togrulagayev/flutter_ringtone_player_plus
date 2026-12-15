@@ -30,6 +30,14 @@ final class RingtonePlayerTests: XCTestCase {
     XCTAssertEqual(listener.states, [.playing, .completed])
   }
 
+  func testPlayReportsEventsOnTheMainThread() async throws {
+    try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true))
+    try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true))
+
+    XCTAssertEqual(listener.states, [.playing, .stopped, .playing])
+    XCTAssertEqual(listener.statesOffMainThread, [])
+  }
+
   func testStopReportsStopped() async throws {
     try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true))
     try player.stop()
@@ -168,11 +176,13 @@ final class RingtonePlayerTests: XCTestCase {
 
 private final class RecordingListener: PlaybackListener {
   var states: [PlatformPlaybackState] = []
+  var statesOffMainThread: [PlatformPlaybackState] = []
   var errors: [PigeonError] = []
   var onCompleted: (() -> Void)?
 
   func onStateChanged(_ state: PlatformPlaybackState) {
     states.append(state)
+    if !Thread.isMainThread { statesOffMainThread.append(state) }
     if state == .completed { onCompleted?() }
   }
 

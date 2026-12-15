@@ -34,6 +34,9 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
       name: AVAudioSession.mediaServicesWereResetNotification, object: session)
   }
 
+  // Without @MainActor, Swift runs this method on a background thread. The method then races with
+  // stop() and the delegate callbacks, and sends events to Flutter from the wrong thread.
+  @MainActor
   func play(request: PlatformPlayRequest) async throws {
     let url = try resolve(request)
     release(notifyStopped: true, deactivateSession: false)
