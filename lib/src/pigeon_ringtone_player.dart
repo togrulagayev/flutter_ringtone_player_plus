@@ -15,11 +15,8 @@ class PigeonRingtonePlayer extends RingtonePlayerPlatform {
   /// Creates the implementation.
   ///
   /// [hostApi] and [platformStates] replace the native channels in tests.
-  PigeonRingtonePlayer({
-    RingtonePlayerHostApi? hostApi,
-    Stream<PlatformPlaybackState>? platformStates,
-  }) : _hostApi = hostApi ?? RingtonePlayerHostApi(),
-       _platformStates = platformStates;
+  PigeonRingtonePlayer({RingtonePlayerHostApi? hostApi, this._platformStates})
+    : _hostApi = hostApi ?? RingtonePlayerHostApi();
 
   final RingtonePlayerHostApi _hostApi;
   final Stream<PlatformPlaybackState>? _platformStates;
