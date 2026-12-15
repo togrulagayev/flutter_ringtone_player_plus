@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Size;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_ringtone_player_plus/flutter_ringtone_player_plus.dart';
@@ -12,6 +13,7 @@ class FakeRingtonePlayerPlatform extends RingtonePlayerPlatform
   final played = <(RingtoneSource, PlaybackOptions)>[];
   final states = StreamController<PlaybackState>.broadcast();
   RingtoneException? error;
+  List<SystemSoundInfo> sounds = const [];
 
   @override
   Future<void> play(RingtoneSource source, PlaybackOptions options) async {
@@ -24,6 +26,17 @@ class FakeRingtonePlayerPlatform extends RingtonePlayerPlatform
 
   @override
   Stream<PlaybackState> get stateChanges => states.stream;
+
+  @override
+  Future<List<SystemSoundInfo>> systemSounds(RingtoneType type) async => sounds;
+}
+
+Future<void> pumpApp(WidgetTester tester) async {
+  tester.view
+    ..physicalSize = const Size(800, 1400)
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(const ExampleApp());
 }
 
 void main() {
@@ -37,7 +50,7 @@ void main() {
   testWidgets('plays the selected sound with the chosen options', (
     tester,
   ) async {
-    await tester.pumpWidget(const ExampleApp());
+    await pumpApp(tester);
 
     await tester.tap(find.byKey(const ValueKey(DemoSound.ringtone)));
     await tester.tap(find.text('Loop until stopped'));
@@ -52,8 +65,37 @@ void main() {
     ));
   });
 
+  testWidgets('plays a device sound with a time limit', (tester) async {
+    final argon = SystemSoundInfo(
+      title: 'Argon',
+      source: RingtoneSource.uri(Uri.parse('content://media/1')),
+    );
+    final neon = SystemSoundInfo(
+      title: 'Neon',
+      source: RingtoneSource.uri(Uri.parse('content://media/2')),
+    );
+    platform.sounds = [argon, neon];
+    await pumpApp(tester);
+
+    await tester.tap(find.byKey(const ValueKey(DemoSound.device)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Argon'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Neon').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5 s'));
+    await tester.pump();
+    await tester.tap(find.text('Play'));
+    await tester.pump();
+
+    expect(platform.played.single, (
+      neon.source,
+      const PlaybackOptions(timeout: Duration(seconds: 5)),
+    ));
+  });
+
   testWidgets('shows the playback state', (tester) async {
-    await tester.pumpWidget(const ExampleApp());
+    await pumpApp(tester);
     expect(find.text('State: idle'), findsOneWidget);
 
     platform.states.add(PlaybackState.playing);
@@ -67,7 +109,7 @@ void main() {
       RingtoneErrorCode.sourceNotFound,
       'No alarm sound is available on this device',
     );
-    await tester.pumpWidget(const ExampleApp());
+    await pumpApp(tester);
 
     await tester.tap(find.text('Play'));
     await tester.pump();
