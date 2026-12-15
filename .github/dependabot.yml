@@ -6,11 +6,21 @@ updates:
       interval: monthly
 
   - package-ecosystem: pub
-    directory: /
+    directories:
+      - /
+      - /example
     schedule:
       interval: monthly
+    groups:
+      pub:
+        update-types: [minor, patch]
 
   - package-ecosystem: gradle
-    directory: /android
+    directories:
+      - /android
+      - /example/android
     schedule:
       interval: monthly
+    groups:
+      gradle:
+        update-types: [minor, patch]
