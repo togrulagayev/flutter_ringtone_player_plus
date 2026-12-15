@@ -161,9 +161,20 @@ jobs:
           xcrun simctl list devices | grep "$udid"
           echo "SIMULATOR=$udid" >> "$GITHUB_ENV"
 
+      # Sometimes flutter test cannot find the VM service of the app on the
+      # simulator and does not stop. Each test has a 5-second limit, thus a
+      # second attempt does not hide a test failure.
       - name: Run integration tests
+        id: integration
         working-directory: example
-        timeout-minutes: 20
+        timeout-minutes: 10
+        continue-on-error: true
+        run: flutter test integration_test -d "$SIMULATOR" --verbose
+
+      - name: Run integration tests again
+        if: steps.integration.outcome == 'failure'
+        working-directory: example
+        timeout-minutes: 10
         run: flutter test integration_test -d "$SIMULATOR" --verbose
 
       - name: Prepare the Xcode project
@@ -176,10 +187,14 @@ jobs:
           xcodebuild test -workspace Runner.xcworkspace -scheme Runner \
             -destination "id=$SIMULATOR" -parallel-testing-enabled YES
 
-      - name: Build with Swift Package Manager
+      # The steps above use Swift Package Manager, which is the default, and
+      # change the Xcode project. Restore the project and build with CocoaPods.
+      - name: Build with CocoaPods
         working-directory: example
+        env:
+          FLUTTER_SWIFT_PACKAGE_MANAGER: false
         run: |
-          printf '  config:\n    enable-swift-package-manager: true\n' >> pubspec.yaml
+          git checkout -- ios
           flutter build ios --simulator --debug
 
   secrets:
