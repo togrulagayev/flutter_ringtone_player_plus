@@ -9,7 +9,7 @@ enum RingtoneErrorCode {
   /// Playback failed for another reason reported by the platform.
   playbackFailed,
 
-  /// The plugin is not available on this platform.
+  /// The plugin, or the requested source, is not available on this platform.
   unavailable,
 }
 

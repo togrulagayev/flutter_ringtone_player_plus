@@ -1,14 +1,19 @@
 package com.togrulagayev.flutter_ringtone_player_plus
 
 import android.content.Context
+import android.database.Cursor
+import android.database.MatrixCursor
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
+import android.os.Looper
 import android.provider.Settings
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import java.io.File
+import java.time.Duration
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
@@ -17,6 +22,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -52,9 +58,15 @@ class RingtonePlayerTest {
 
     private fun TestScope.newPlayer(
         ioDispatcher: CoroutineDispatcher = StandardTestDispatcher(testScheduler),
-    ) = RingtonePlayer(context, flutterAssets, listener, ioDispatcher) {
-        mock<MediaPlayer>().also { mediaPlayers += it }
-    }
+        querySounds: (Int) -> Cursor? = { null },
+    ) = RingtonePlayer(
+        context,
+        flutterAssets,
+        listener,
+        ioDispatcher,
+        createMediaPlayer = { mock<MediaPlayer>().also { mediaPlayers += it } },
+        querySounds = querySounds,
+    )
 
     private fun request(
         sourceType: PlatformSourceType,
@@ -63,6 +75,7 @@ class RingtonePlayerTest {
         gain: Double = 1.0,
         looping: Boolean = false,
         usage: PlatformSoundUsage = PlatformSoundUsage.NOTIFICATION,
+        timeoutMillis: Long? = null,
     ) = PlatformPlayRequest(
         sourceType = sourceType,
         ringtoneType = ringtoneType,
@@ -70,13 +83,22 @@ class RingtonePlayerTest {
         gain = gain,
         looping = looping,
         usage = usage,
+        timeoutMillis = timeoutMillis,
     )
 
-    private fun fileRequest(usage: PlatformSoundUsage = PlatformSoundUsage.NOTIFICATION) = request(
+    private fun fileRequest(
+        usage: PlatformSoundUsage = PlatformSoundUsage.NOTIFICATION,
+        timeoutMillis: Long? = null,
+    ) = request(
         PlatformSourceType.FILE,
         path = File.createTempFile("sound", ".wav", context.cacheDir).path,
         usage = usage,
+        timeoutMillis = timeoutMillis,
     )
+
+    private fun waitOnMainLooper(millis: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
+    }
 
     private fun MediaPlayer.finishPreparing() {
         val listener = argumentCaptor<MediaPlayer.OnPreparedListener>()
@@ -193,6 +215,112 @@ class RingtonePlayerTest {
         )
         mediaPlayer.finishPreparing()
         playing.await()
+    }
+
+    @Test
+    fun `plays a URI through the content resolver`() = runTest {
+        val uri = "content://media/internal/audio/media/7"
+        val player = newPlayer()
+
+        startPlaying(player, request(PlatformSourceType.URI, path = uri))
+
+        verify(mediaPlayers.single()).setDataSource(context, Uri.parse(uri))
+    }
+
+    @Test
+    fun `stops the sound when the timeout is over`() = runTest {
+        val player = newPlayer()
+        val mediaPlayer = startPlaying(player, fileRequest(timeoutMillis = 1000))
+
+        waitOnMainLooper(999)
+        verify(mediaPlayer, never()).release()
+
+        waitOnMainLooper(1)
+        verify(mediaPlayer).release()
+        assertEquals(
+            listOf(PlatformPlaybackState.PLAYING, PlatformPlaybackState.STOPPED),
+            listener.states,
+        )
+    }
+
+    @Test
+    fun `the timeout of a stopped sound does not stop the next one`() = runTest {
+        val player = newPlayer()
+        startPlaying(player, fileRequest(timeoutMillis = 1000))
+        player.stop()
+        val next = startPlaying(player)
+
+        waitOnMainLooper(2000)
+
+        verify(next, never()).release()
+        assertTrue(player.isPlaying())
+    }
+
+    @Test
+    fun `isPlaying is true from start until stop`() = runTest {
+        val player = newPlayer()
+        assertFalse(player.isPlaying())
+
+        val playing = async { player.play(fileRequest()) }
+        runCurrent()
+        assertFalse(player.isPlaying())
+
+        mediaPlayers.single().finishPreparing()
+        playing.await()
+        assertTrue(player.isPlaying())
+
+        player.stop()
+        assertFalse(player.isPlaying())
+    }
+
+    @Test
+    fun `isPlaying is false after the sound completes`() = runTest {
+        val player = newPlayer()
+        startPlaying(player).finishPlaying()
+
+        assertFalse(player.isPlaying())
+    }
+
+    @Test
+    fun `lists the system sounds of a type`() = runTest {
+        val types = mutableListOf<Int>()
+        val cursor = MatrixCursor(arrayOf("_id", "title", "uri")).apply {
+            addRow(arrayOf<Any?>(7L, "Argon", "content://media/internal/audio/media"))
+            addRow(arrayOf<Any?>(9L, null, "content://media/internal/audio/media"))
+        }
+        val player = newPlayer(querySounds = { type -> cursor.also { types += type } })
+
+        val sounds = player.systemSounds(PlatformRingtoneType.ALARM)
+
+        assertEquals(listOf(RingtoneManager.TYPE_ALARM), types)
+        assertEquals(
+            listOf(
+                PlatformSystemSound(title = "Argon", uri = "content://media/internal/audio/media/7"),
+                PlatformSystemSound(title = "", uri = "content://media/internal/audio/media/9"),
+            ),
+            sounds,
+        )
+        assertTrue(cursor.isClosed)
+    }
+
+    @Test
+    fun `lists no system sounds when the query has no result`() = runTest {
+        val player = newPlayer()
+
+        assertEquals(emptyList<PlatformSystemSound>(), player.systemSounds(PlatformRingtoneType.RINGTONE))
+    }
+
+    @Test
+    fun `maps each ringtone type to a RingtoneManager type`() {
+        assertEquals(RingtoneManager.TYPE_ALARM, RingtonePlayer.ringtoneManagerType(PlatformRingtoneType.ALARM))
+        assertEquals(
+            RingtoneManager.TYPE_NOTIFICATION,
+            RingtonePlayer.ringtoneManagerType(PlatformRingtoneType.NOTIFICATION),
+        )
+        assertEquals(
+            RingtoneManager.TYPE_RINGTONE,
+            RingtonePlayer.ringtoneManagerType(PlatformRingtoneType.RINGTONE),
+        )
     }
 
     @Test

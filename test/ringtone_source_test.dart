@@ -26,6 +26,21 @@ void main() {
     });
   });
 
+  group('RingtoneSource.uri', () {
+    test('keeps the URI', () {
+      final uri = Uri.parse('content://media/internal/audio/media/42');
+
+      expect((RingtoneSource.uri(uri) as UriRingtoneSource).uri, uri);
+    });
+
+    test('rejects a URI without a scheme', () {
+      expect(
+        () => RingtoneSource.uri(Uri.parse('sounds/alarm.mp3')),
+        throwsArgumentError,
+      );
+    });
+  });
+
   test('sources with the same values are equal', () {
     expect(
       const RingtoneSource.system(RingtoneType.alarm),
@@ -36,6 +51,10 @@ void main() {
       const RingtoneSource.asset('assets/a.mp3', package: 'sounds'),
     );
     expect(RingtoneSource.file('/a.mp3'), RingtoneSource.file('file:///a.mp3'));
+    expect(
+      RingtoneSource.uri(Uri.parse('content://media/1')),
+      RingtoneSource.uri(Uri.parse('content://media/1')),
+    );
     expect(
       const RingtoneSource.system(RingtoneType.alarm),
       isNot(

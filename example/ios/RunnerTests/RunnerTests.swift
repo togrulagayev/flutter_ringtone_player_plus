@@ -138,6 +138,78 @@ final class RingtonePlayerTests: XCTestCase {
     XCTAssertEqual(listener.states, [.playing, .stopped])
   }
 
+  func testATimeoutStopsTheSound() async throws {
+    let stopped = expectation(description: "stopped")
+    listener.onStopped = { stopped.fulfill() }
+
+    try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true, timeoutMillis: 100))
+
+    await fulfillment(of: [stopped], timeout: 3)
+    XCTAssertEqual(listener.states, [.playing, .stopped])
+    XCTAssertFalse(try player.isPlaying())
+  }
+
+  func testTheTimeoutOfAStoppedSoundDoesNotStopTheNextOne() async throws {
+    try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true, timeoutMillis: 100))
+    try player.stop()
+    try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true))
+
+    try await Task.sleep(nanoseconds: 300_000_000)
+
+    XCTAssertEqual(listener.states, [.playing, .stopped, .playing])
+    XCTAssertTrue(try player.isPlaying())
+  }
+
+  func testIsPlayingFollowsThePlayback() async throws {
+    let completed = expectation(description: "completed")
+    listener.onCompleted = { completed.fulfill() }
+    XCTAssertFalse(try player.isPlaying())
+
+    try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true))
+    XCTAssertTrue(try player.isPlaying())
+
+    try player.stop()
+    XCTAssertFalse(try player.isPlaying())
+
+    try await player.play(request: fileRequest(makeWav(seconds: 0.2)))
+    await fulfillment(of: [completed], timeout: 3)
+    XCTAssertFalse(try player.isPlaying())
+  }
+
+  func testPlaysAFileURI() async throws {
+    let url = makeWav(seconds: 1)
+
+    try await player.play(request: PlatformPlayRequest(
+      sourceType: .uri, path: url.absoluteString, gain: 1, looping: false, usage: .notification))
+
+    XCTAssertEqual(listener.states, [.playing])
+  }
+
+  func testAMissingFileURIIsSourceNotFound() async {
+    await assertPigeonError(errorSourceNotFound) {
+      try await self.player.play(request: PlatformPlayRequest(
+        sourceType: .uri, path: "file:///missing/sound.wav", gain: 1, looping: false, usage: .notification))
+    }
+  }
+
+  func testAURIThatIsNotAFileIsUnavailable() async {
+    for uri in ["content://media/internal/audio/media/7", "https://example.com/bell.mp3"] {
+      await assertPigeonError(errorUnavailable) {
+        try await self.player.play(request: PlatformPlayRequest(
+          sourceType: .uri, path: uri, gain: 1, looping: false, usage: .notification))
+      }
+    }
+  }
+
+  func testSystemSoundsListsEveryBuiltInSound() async throws {
+    let sounds = try await player.systemSounds(type: .alarm)
+
+    XCTAssertEqual(sounds.map(\.iosSound), PlatformIosSound.allCases.map { Optional($0) })
+    XCTAssertEqual(sounds.first?.title, "New Mail")
+    XCTAssertEqual(sounds.first(where: { $0.iosSound == .triTone })?.title, "Tri-tone")
+    XCTAssertTrue(sounds.allSatisfy { $0.uri == nil })
+  }
+
   func testSessionConfigurationForEachUsage() {
     XCTAssertEqual(RingtonePlayer.sessionConfiguration(for: .alarm).category, .playback)
     XCTAssertEqual(RingtonePlayer.sessionConfiguration(for: .media).category, .playback)
@@ -155,8 +227,10 @@ final class RingtonePlayerTests: XCTestCase {
     }
   }
 
-  private func fileRequest(_ url: URL, looping: Bool = false) -> PlatformPlayRequest {
-    PlatformPlayRequest(sourceType: .file, path: url.path, gain: 1, looping: looping, usage: .notification)
+  private func fileRequest(_ url: URL, looping: Bool = false, timeoutMillis: Int64? = nil) -> PlatformPlayRequest {
+    PlatformPlayRequest(
+      sourceType: .file, path: url.path, gain: 1, looping: looping, usage: .notification,
+      timeoutMillis: timeoutMillis)
   }
 
   private func assertPigeonError(
@@ -179,11 +253,13 @@ private final class RecordingListener: PlaybackListener {
   var statesOffMainThread: [PlatformPlaybackState] = []
   var errors: [PigeonError] = []
   var onCompleted: (() -> Void)?
+  var onStopped: (() -> Void)?
 
   func onStateChanged(_ state: PlatformPlaybackState) {
     states.append(state)
     if !Thread.isMainThread { statesOffMainThread.append(state) }
     if state == .completed { onCompleted?() }
+    if state == .stopped { onStopped?() }
   }
 
   func onError(_ error: PigeonError) {

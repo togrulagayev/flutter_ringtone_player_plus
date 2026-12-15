@@ -1,5 +1,8 @@
 import 'package:meta/meta.dart';
 
+import 'ringtone_exception.dart';
+import 'ringtone_player.dart';
+
 /// A kind of default sound provided by the operating system.
 enum RingtoneType {
   /// The default alarm sound.
@@ -77,6 +80,14 @@ sealed class RingtoneSource {
   /// An audio file on the device, given as an absolute path or a `file://`
   /// URI.
   factory RingtoneSource.file(String path) = FileRingtoneSource;
+
+  /// A sound at [uri], such as a `content://` URI from the Android ringtone
+  /// picker or from [RingtonePlayer.systemSounds].
+  ///
+  /// Android plays `content://`, `android.resource://` and `file://` URIs.
+  /// iOS plays only `file://` URIs and throws a [RingtoneException] with
+  /// [RingtoneErrorCode.unavailable] for other schemes.
+  factory RingtoneSource.uri(Uri uri) = UriRingtoneSource;
 }
 
 /// A [RingtoneSource] that plays one of the device's default sounds.
@@ -164,4 +175,29 @@ final class FileRingtoneSource extends RingtoneSource {
 
   @override
   String toString() => 'RingtoneSource.file($path)';
+}
+
+/// A [RingtoneSource] that plays the sound at a URI.
+final class UriRingtoneSource extends RingtoneSource {
+  /// Creates a source for [uri].
+  ///
+  /// Throws an [ArgumentError] if [uri] has no scheme.
+  UriRingtoneSource(this.uri) {
+    if (!uri.hasScheme) {
+      throw ArgumentError.value(uri, 'uri', 'Must have a scheme');
+    }
+  }
+
+  /// The URI of the sound.
+  final Uri uri;
+
+  @override
+  bool operator ==(Object other) =>
+      other is UriRingtoneSource && other.uri == uri;
+
+  @override
+  int get hashCode => uri.hashCode;
+
+  @override
+  String toString() => 'RingtoneSource.uri($uri)';
 }

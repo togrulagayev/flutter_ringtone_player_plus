@@ -3,6 +3,7 @@ import 'playback_state.dart';
 import 'ringtone_exception.dart';
 import 'ringtone_player_platform.dart';
 import 'ringtone_source.dart';
+import 'system_sound_info.dart';
 
 /// Plays system sounds, Flutter assets and audio files.
 ///
@@ -22,8 +23,9 @@ class RingtonePlayer {
   /// Plays [source] with the given [options].
   ///
   /// Completes once playback has started. Throws a [RingtoneException] if the
-  /// sound cannot be played, and a [RangeError] if [PlaybackOptions.volume]
-  /// is outside 0.0 to 1.0.
+  /// sound cannot be played, a [RangeError] if [PlaybackOptions.volume] is
+  /// outside 0.0 to 1.0, and an [ArgumentError] if [PlaybackOptions.timeout]
+  /// is not positive.
   Future<void> play(
     RingtoneSource source, {
     PlaybackOptions options = const PlaybackOptions(),
@@ -31,6 +33,10 @@ class RingtonePlayer {
     final volume = options.volume;
     if (!(volume >= 0 && volume <= 1)) {
       throw RangeError.range(volume, 0, 1, 'volume');
+    }
+    final timeout = options.timeout;
+    if (timeout != null && timeout <= Duration.zero) {
+      throw ArgumentError.value(timeout, 'timeout', 'Must be positive');
     }
     await _platform.play(source, options);
   }
@@ -57,6 +63,19 @@ class RingtonePlayer {
 
   /// Stops the sound that is playing. Does nothing if nothing is playing.
   Future<void> stop() => _platform.stop();
+
+  /// Whether a sound is playing, including a sound that another isolate
+  /// started.
+  Future<bool> isPlaying() => _platform.isPlaying();
+
+  /// The sounds that the device offers for [type], in the order that the
+  /// device lists them.
+  ///
+  /// On Android, these are the alarm, notification or ringtone sounds that
+  /// the user can pick in Settings. iOS does not expose those sounds, so the
+  /// list holds the built-in sounds of [IosSystemSound] for every [type].
+  Future<List<SystemSoundInfo>> systemSounds(RingtoneType type) =>
+      _platform.systemSounds(type);
 
   /// Events for sounds started by any [RingtonePlayer].
   ///

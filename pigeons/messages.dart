@@ -16,8 +16,9 @@ import 'package:pigeon/pigeon.dart';
 const String errorSourceNotFound = 'source-not-found';
 const String errorUnsupportedFormat = 'unsupported-format';
 const String errorPlaybackFailed = 'playback-failed';
+const String errorUnavailable = 'unavailable';
 
-enum PlatformSourceType { system, asset, file }
+enum PlatformSourceType { system, asset, file, uri }
 
 enum PlatformRingtoneType { alarm, notification, ringtone }
 
@@ -55,7 +56,7 @@ class PlatformPlayRequest {
   PlatformIosSound? iosSound;
 
   /// Asset name for [PlatformSourceType.asset], absolute file path for
-  /// [PlatformSourceType.file].
+  /// [PlatformSourceType.file], URI for [PlatformSourceType.uri].
   String? path;
 
   /// Package that owns the asset, if it is not the app itself.
@@ -65,6 +66,21 @@ class PlatformPlayRequest {
   double gain;
   bool looping;
   PlatformSoundUsage usage;
+
+  /// Stops the sound after this many milliseconds. Null means no limit.
+  int? timeoutMillis;
+}
+
+class PlatformSystemSound {
+  PlatformSystemSound({required this.title});
+
+  String title;
+
+  /// The URI of the sound on Android.
+  String? uri;
+
+  /// The built-in sound on iOS.
+  PlatformIosSound? iosSound;
 }
 
 @HostApi()
@@ -73,6 +89,11 @@ abstract class RingtonePlayerHostApi {
   void play(PlatformPlayRequest request);
 
   void stop();
+
+  bool isPlaying();
+
+  @async
+  List<PlatformSystemSound> systemSounds(PlatformRingtoneType type);
 }
 
 @EventChannelApi()
