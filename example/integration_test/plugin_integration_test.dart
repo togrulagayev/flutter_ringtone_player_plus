@@ -17,7 +17,11 @@ Future<void> playInBackground(RootIsolateToken token) async {
 }
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // On a simulator, the iOS engine turns on semantics when the view appears.
+  // If this occurs during a test, the test fails with an active
+  // SemanticsHandle. These tests do not use semantics.
+  binding.platformDispatcher.semanticsEnabledTestValue = false;
 
   const player = RingtonePlayer();
   const chime = RingtoneSource.asset('assets/sounds/chime.wav');
