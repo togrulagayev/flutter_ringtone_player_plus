@@ -8,7 +8,9 @@ import 'system_sound_info.dart';
 /// Plays system sounds, Flutter assets and audio files.
 ///
 /// One sound plays at a time: starting a new sound stops the current one.
-/// Every instance controls the same underlying player.
+/// Every instance controls the same underlying player, also in other isolates
+/// and Flutter engines of the app. For example, the UI can stop a sound that a
+/// background isolate started.
 ///
 /// While a sound plays, audio from other apps pauses, except for
 /// notification sounds, which play over it. If another app takes over audio

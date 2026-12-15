@@ -543,7 +543,7 @@ private class ManualDispatcher : CoroutineDispatcher() {
     }
 }
 
-private class RecordingListener : PlaybackListener {
+internal class RecordingListener : PlaybackListener {
     val states = mutableListOf<PlatformPlaybackState>()
     val errors = mutableListOf<FlutterError>()
 
