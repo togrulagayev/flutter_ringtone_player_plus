@@ -184,39 +184,26 @@ jobs:
           xcrun simctl list devices | grep "$udid"
           echo "SIMULATOR=$udid" >> "$GITHUB_ENV"
 
-      - name: Build the test app
-        working-directory: example
-        run: flutter build ios --simulator --debug --target integration_test/plugin_integration_test.dart
-
-      # Sometimes flutter test cannot find the VM service of the app on the
-      # simulator and does not stop. The app from that attempt keeps running,
-      # so restart the simulator before the next attempt. Each test has a
-      # 5-second limit, thus a retry does not hide a test failure.
+      # XCTest runs the Dart tests through RunnerTests/IntegrationTests.m.
+      # This step does not use flutter test, because flutter test sometimes
+      # cannot find the VM service of the app on the simulator.
       - name: Run integration tests
         working-directory: example
-        timeout-minutes: 25
+        timeout-minutes: 20
         run: |
-          for attempt in 1 2 3; do
-            if perl -e 'alarm shift; exec @ARGV' 300 \
-              flutter test integration_test -d "$SIMULATOR" --verbose; then
-              exit 0
-            fi
-            echo "::warning::Attempt $attempt failed. Restarting the simulator."
-            xcrun simctl shutdown "$SIMULATOR" || true
-            xcrun simctl boot "$SIMULATOR"
-            xcrun simctl bootstatus "$SIMULATOR" -b
-          done
-          exit 1
-
-      - name: Prepare the Xcode project
-        working-directory: example
-        run: flutter build ios --simulator --debug --config-only
+          flutter build ios --simulator --debug --config-only \
+            --target integration_test/plugin_integration_test.dart
+          xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner \
+            -destination "id=$SIMULATOR" -parallel-testing-enabled NO \
+            -only-testing:RunnerTests/IntegrationTests
 
       - name: Run unit tests
-        working-directory: example/ios
+        working-directory: example
         run: |
-          xcodebuild test -workspace Runner.xcworkspace -scheme Runner \
-            -destination "id=$SIMULATOR" -parallel-testing-enabled YES
+          flutter build ios --simulator --debug --config-only
+          xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner \
+            -destination "id=$SIMULATOR" -parallel-testing-enabled YES \
+            -skip-testing:RunnerTests/IntegrationTests
 
       # The steps above use Swift Package Manager, which is the default, and
       # change the Xcode project. Restore the project and build with CocoaPods.
