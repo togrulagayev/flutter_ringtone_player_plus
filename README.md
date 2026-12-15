@@ -15,10 +15,14 @@ and iOS, with looping, volume and playback state.
 ## Features
 
 - The device's default alarm, notification and ringtone sounds
-- Flutter assets and audio files from the device
-- Looping, a volume scale that matches how loud sounds are perceived, and
-  alarm, notification, ringtone or media audio
-- Playback events and typed errors
+- A list of the sounds on the device, for a sound picker in your app
+- Flutter assets, audio files and URIs, such as a `content://` URI from the
+  Android ringtone picker
+- Looping, a time limit, a volume scale that matches how loud sounds are
+  perceived, and alarm, notification, ringtone or media audio
+- One player for all isolates and Flutter engines of the app, so the UI can
+  stop a sound that a background task started
+- Playback events, `isPlaying()` and typed errors
 - Audio focus on Android, audio session and interruption handling on iOS
 - The API of `flutter_ringtone_player`, so migrating takes one import change
 
@@ -28,12 +32,14 @@ and iOS, with looping, volume and playback state.
 | --- | --- | --- |
 | Minimum version | 7.0 (API 24) | 15.0 |
 | Default sounds | The user's chosen sounds | Built-in sounds |
+| Sound list | Alarms, notifications and ringtones of the device | Built-in sounds |
 | Assets and files | ✓ | ✓ |
-| Looping, volume and stop | ✓ | ✓ |
-| Playback events | ✓ | ✓ |
+| URIs | `content://`, `android.resource://`, `file://` | `file://` |
+| Looping, volume, time limit and stop | ✓ | ✓ |
+| Playback events and `isPlaying()` | ✓ | ✓ |
 | Swift Package Manager | – | ✓ |
 
-macOS and web support is planned.
+The package needs Flutter 3.44 or later. macOS and web support is planned.
 
 ## Usage
 
@@ -60,6 +66,20 @@ await player.play(
 );
 ```
 
+Let the user pick a sound of the device, and stop it after 30 seconds:
+
+```dart
+final sounds = await player.systemSounds(RingtoneType.alarm);
+// Show sounds[i].title in your picker, then play the chosen one.
+await player.play(
+  sounds.first.source,
+  options: const PlaybackOptions(
+    looping: true,
+    timeout: Duration(seconds: 30),
+  ),
+);
+```
+
 Listen for playback events, and catch errors when a sound cannot be played:
 
 ```dart
@@ -74,6 +94,18 @@ try {
 }
 ```
 
+All `RingtonePlayer` instances control the same sound, also in other isolates
+and Flutter engines of the app. For example, a background message handler can
+start a ringtone, and the UI can stop it:
+
+```dart
+if (await player.isPlaying()) {
+  await player.stop();
+}
+```
+
+Every isolate that listens to `stateChanges` gets the events of that sound.
+
 ## Platform notes
 
 **Android.** Default sounds are the ones the user picked in Settings. If one is
@@ -82,7 +114,10 @@ the player holds audio focus: other apps lower their volume for notification
 sounds and pause for everything else.
 
 **iOS.** Apps cannot access the user's ringtone or alarm, so default sounds are
-built-in system sounds. Pick another one with `iosSound`:
+built-in system sounds, and `systemSounds()` lists these built-in sounds. A
+`RingtoneSource.uri` must be a `file://` URI; other URIs throw a
+`RingtoneException` with `RingtoneErrorCode.unavailable`. Pick another
+built-in sound with `iosSound`:
 
 ```dart
 await player.play(
@@ -185,6 +220,7 @@ Problems in `flutter_ringtone_player` 4.0.0+4 that this package fixes:
 | Platform calls are not awaited, so native errors are silently lost | – |
 | Plain strings are thrown instead of typed exceptions | – |
 | No way to know whether a sound is playing or has finished | [#74](https://github.com/inway/flutter_ringtone_player/issues/74) |
+| A sound that a background isolate or engine started cannot be stopped from the UI | [#71](https://github.com/inway/flutter_ringtone_player/issues/71) |
 | Volume uses a linear scale, so most values sound the same | [#93](https://github.com/inway/flutter_ringtone_player/issues/93) |
 | **Android:** outdated build configuration, no API 36 support | [#98](https://github.com/inway/flutter_ringtone_player/issues/98) |
 | **Android:** the player can become `null` after an activity change (e.g. NFC reading) | [#100](https://github.com/inway/flutter_ringtone_player/issues/100) |

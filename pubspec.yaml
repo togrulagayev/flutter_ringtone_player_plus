@@ -1,6 +1,6 @@
 name: flutter_ringtone_player_plus
 description: "Play system ringtones, alarms, notification sounds and custom audio on Android and iOS, with looping, volume and playback state."
-version: 1.0.1
+version: 1.1.0
 repository: https://github.com/togrulagayev/flutter_ringtone_player_plus
 issue_tracker: https://github.com/togrulagayev/flutter_ringtone_player_plus/issues
 screenshots:
