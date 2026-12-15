@@ -1,3 +1,10 @@
+## 1.0.1
+
+- iOS: `play()` now runs on the main thread. Before, it changed the player
+  state and sent playback events to Flutter from a background thread.
+- Android: the plugin manifest no longer sets `package`. Gradle sets the
+  namespace.
+
 ## 1.0.0
 
 First release: a maintained rewrite of `flutter_ringtone_player`.
