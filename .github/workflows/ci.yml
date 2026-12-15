@@ -161,21 +161,29 @@ jobs:
           xcrun simctl list devices | grep "$udid"
           echo "SIMULATOR=$udid" >> "$GITHUB_ENV"
 
-      # Sometimes flutter test cannot find the VM service of the app on the
-      # simulator and does not stop. Each test has a 5-second limit, thus a
-      # second attempt does not hide a test failure.
-      - name: Run integration tests
-        id: integration
+      - name: Build the test app
         working-directory: example
-        timeout-minutes: 10
-        continue-on-error: true
-        run: flutter test integration_test -d "$SIMULATOR" --verbose
+        run: flutter build ios --simulator --debug --target integration_test/plugin_integration_test.dart
 
-      - name: Run integration tests again
-        if: steps.integration.outcome == 'failure'
+      # Sometimes flutter test cannot find the VM service of the app on the
+      # simulator and does not stop. The app from that attempt keeps running,
+      # so restart the simulator before the next attempt. Each test has a
+      # 5-second limit, thus a retry does not hide a test failure.
+      - name: Run integration tests
         working-directory: example
-        timeout-minutes: 10
-        run: flutter test integration_test -d "$SIMULATOR" --verbose
+        timeout-minutes: 25
+        run: |
+          for attempt in 1 2 3; do
+            if perl -e 'alarm shift; exec @ARGV' 300 \
+              flutter test integration_test -d "$SIMULATOR" --verbose; then
+              exit 0
+            fi
+            echo "::warning::Attempt $attempt failed. Restarting the simulator."
+            xcrun simctl shutdown "$SIMULATOR" || true
+            xcrun simctl boot "$SIMULATOR"
+            xcrun simctl bootstatus "$SIMULATOR" -b
+          done
+          exit 1
 
       - name: Prepare the Xcode project
         working-directory: example
