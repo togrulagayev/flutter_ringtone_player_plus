@@ -4,7 +4,9 @@ version: 1.1.0
 repository: https://github.com/togrulagayev/flutter_ringtone_player_plus
 issue_tracker: https://github.com/togrulagayev/flutter_ringtone_player_plus/issues
 screenshots:
-- description: The example app looping the default alarm sound.
+- description: Ringtones, alarms and your own sounds on Android and iOS.
+  path: doc/cover.png
+- description: The example app looping a sound of the device for 30 seconds.
   path: doc/screenshot.png
 topics:
 - ringtone

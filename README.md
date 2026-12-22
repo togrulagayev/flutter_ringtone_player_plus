@@ -8,9 +8,7 @@
 Play system ringtones, alarms, notification sounds and custom audio on Android
 and iOS, with looping, volume and playback state.
 
-<p align="center">
-  <img src="doc/screenshot.png" alt="The example app playing an alarm" width="280">
-</p>
+![Ringtones, alarms and your own sounds in Flutter apps for Android and iOS](doc/cover.png)
 
 ## Features
 
@@ -232,6 +230,11 @@ Problems in `flutter_ringtone_player` 4.0.0+4 that this package fixes:
 | **iOS:** `stop()` does not stop system sounds, and sounds are capped at 30 seconds | – |
 | **iOS:** `fromFile` paths are looked up as Flutter assets | – |
 | **iOS:** no Swift Package Manager support | – |
+
+## Author
+
+Toghrul Aghayev, digital product engineer:
+[togrulagayev.com](https://togrulagayev.com)
 
 ## Credits
 
