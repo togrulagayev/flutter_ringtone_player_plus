@@ -7,14 +7,14 @@ PODS:
 
 DEPENDENCIES:
   - Flutter (from `Flutter`)
-  - flutter_ringtone_player_plus (from `.symlinks/plugins/flutter_ringtone_player_plus/ios`)
+  - flutter_ringtone_player_plus (from `.symlinks/plugins/flutter_ringtone_player_plus/darwin`)
   - integration_test (from `.symlinks/plugins/integration_test/ios`)
 
 EXTERNAL SOURCES:
   Flutter:
     :path: Flutter
   flutter_ringtone_player_plus:
-    :path: ".symlinks/plugins/flutter_ringtone_player_plus/ios"
+    :path: ".symlinks/plugins/flutter_ringtone_player_plus/darwin"
   integration_test:
     :path: ".symlinks/plugins/integration_test/ios"
 
