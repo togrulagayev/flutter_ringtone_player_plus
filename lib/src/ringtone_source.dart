@@ -65,6 +65,10 @@ sealed class RingtoneSource {
   /// sound available on the device is played. iOS does not expose the sounds
   /// the user picked in Settings, so a built-in sound is played there instead:
   /// [iosSound] if set, otherwise the default listed in [IosSystemSound].
+  ///
+  /// On macOS, [RingtoneType.notification] plays the alert sound that the user
+  /// picked in System Settings. macOS has no default alarm or ringtone, so the
+  /// other types play a system alert sound.
   const factory RingtoneSource.system(
     RingtoneType type, {
     IosSystemSound? iosSound,
@@ -85,8 +89,8 @@ sealed class RingtoneSource {
   /// picker or from [RingtonePlayer.systemSounds].
   ///
   /// Android plays `content://`, `android.resource://` and `file://` URIs.
-  /// iOS plays only `file://` URIs and throws a [RingtoneException] with
-  /// [RingtoneErrorCode.unavailable] for other schemes.
+  /// iOS and macOS play only `file://` URIs and throw a [RingtoneException]
+  /// with [RingtoneErrorCode.unavailable] for other schemes.
   factory RingtoneSource.uri(Uri uri) = UriRingtoneSource;
 }
 

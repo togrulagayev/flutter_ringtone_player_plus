@@ -238,7 +238,7 @@ class PlatformSystemSound {
 
   String title;
 
-  /// The URI of the sound on Android.
+  /// The URI of the sound on Android and macOS.
   String? uri;
 
   /// The built-in sound on iOS.

@@ -5,7 +5,8 @@ import PackageDescription
 let package = Package(
     name: "flutter_ringtone_player_plus",
     platforms: [
-        .iOS("15.0")
+        .iOS("15.0"),
+        .macOS("10.15"),
     ],
     products: [
         .library(name: "flutter-ringtone-player-plus", targets: ["flutter_ringtone_player_plus"])

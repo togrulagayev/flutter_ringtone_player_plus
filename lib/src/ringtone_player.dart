@@ -14,7 +14,8 @@ import 'system_sound_info.dart';
 ///
 /// While a sound plays, audio from other apps pauses, except for
 /// notification sounds, which play over it. If another app takes over audio
-/// playback for good, the sound stops.
+/// playback for good, the sound stops. On macOS, a sound plays together with
+/// the audio from other apps.
 class RingtonePlayer {
   /// Creates a player.
   const RingtonePlayer();
@@ -79,7 +80,8 @@ class RingtonePlayer {
   ///
   /// On Android, these are the alarm, notification or ringtone sounds that
   /// the user can pick in Settings. iOS does not expose those sounds, so the
-  /// list holds the built-in sounds of [IosSystemSound] for every [type].
+  /// list holds the built-in sounds of [IosSystemSound] for every [type]. On
+  /// macOS, the list holds the system alert sounds for every [type].
   Future<List<SystemSoundInfo>> systemSounds(RingtoneType type) =>
       _platform.systemSounds(type);
 

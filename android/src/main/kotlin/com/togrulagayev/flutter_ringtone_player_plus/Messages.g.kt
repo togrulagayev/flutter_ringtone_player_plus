@@ -372,7 +372,7 @@ data class PlatformPlayRequest (
 /** Generated class from Pigeon that represents data sent in messages. */
 data class PlatformSystemSound (
   val title: String,
-  /** The URI of the sound on Android. */
+  /** The URI of the sound on Android and macOS. */
   val uri: String? = null,
   /** The built-in sound on iOS. */
   val iosSound: PlatformIosSound? = null

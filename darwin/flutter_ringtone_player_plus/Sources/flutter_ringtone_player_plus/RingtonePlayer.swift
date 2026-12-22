@@ -1,41 +1,19 @@
 import AVFoundation
 
 final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
-  static let systemSoundsDirectory: URL = {
-    var root = ""
-    #if targetEnvironment(simulator)
-      // The simulator sees the Mac's file system; iOS system files live under SIMULATOR_ROOT.
-      root = ProcessInfo.processInfo.environment["SIMULATOR_ROOT"] ?? ""
-    #endif
-    return URL(fileURLWithPath: root + "/System/Library/Audio/UISounds")
-  }()
-
   private static let fadeInStep: TimeInterval = 0.05
 
   private let assetPath: (String, String?) -> String?
   private let listener: PlaybackListener
-  private let session: AVAudioSession
+  private lazy var session = AudioSession { [weak self] in self?.release(notifyStopped: true) }
   private(set) var player: AVAudioPlayer?
   private var timeout: DispatchWorkItem?
   private var fadeIn: Timer?
 
-  init(
-    assetPath: @escaping (String, String?) -> String?,
-    listener: PlaybackListener,
-    session: AVAudioSession = .sharedInstance()
-  ) {
+  init(assetPath: @escaping (String, String?) -> String?, listener: PlaybackListener) {
     self.assetPath = assetPath
     self.listener = listener
-    self.session = session
     super.init()
-
-    let center = NotificationCenter.default
-    center.addObserver(
-      self, selector: #selector(handleInterruption(_:)),
-      name: AVAudioSession.interruptionNotification, object: session)
-    center.addObserver(
-      self, selector: #selector(handleMediaServicesReset(_:)),
-      name: AVAudioSession.mediaServicesWereResetNotification, object: session)
   }
 
   // Without @MainActor, Swift runs this method on a background thread. The method then races with
@@ -49,7 +27,7 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
     do {
       player = try AVAudioPlayer(contentsOf: url)
     } catch {
-      deactivateSession()
+      session.deactivate()
       throw PigeonError(code: errorUnsupportedFormat, message: error.localizedDescription, details: nil)
     }
     player.numberOfLoops = request.looping ? -1 : 0
@@ -57,16 +35,14 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
     player.delegate = self
 
     do {
-      let configuration = Self.sessionConfiguration(for: request.usage)
-      try session.setCategory(configuration.category, mode: .default, options: configuration.options)
-      try session.setActive(true)
+      try session.activate(for: request.usage)
     } catch {
-      deactivateSession()
+      session.deactivate()
       throw PigeonError(code: errorPlaybackFailed, message: error.localizedDescription, details: nil)
     }
 
     guard player.play() else {
-      deactivateSession()
+      session.deactivate()
       throw PigeonError(code: errorPlaybackFailed, message: "AVAudioPlayer could not start playback", details: nil)
     }
     self.player = player
@@ -90,9 +66,7 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
   }
 
   func systemSounds(type: PlatformRingtoneType) async throws -> [PlatformSystemSound] {
-    PlatformIosSound.allCases
-      .filter { FileManager.default.isReadableFile(atPath: Self.url(for: $0).path) }
-      .map { PlatformSystemSound(title: Self.title(for: $0), iosSound: $0) }
+    SystemSounds.all()
   }
 
   func dispose() {
@@ -105,19 +79,8 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
     cancelTimers()
     player.delegate = nil
     player.stop()
-    if shouldDeactivate { deactivateSession() }
+    if shouldDeactivate { session.deactivate() }
     if notifyStopped { listener.onStateChanged(.stopped) }
-  }
-
-  @objc private func handleInterruption(_ notification: Notification) {
-    guard let rawType = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-      AVAudioSession.InterruptionType(rawValue: rawType) == .began
-    else { return }
-    DispatchQueue.main.async { [weak self] in self?.release(notifyStopped: true) }
-  }
-
-  @objc private func handleMediaServicesReset(_ notification: Notification) {
-    DispatchQueue.main.async { [weak self] in self?.release(notifyStopped: true) }
   }
 
   private func startFadeIn(_ player: AVAudioPlayer, gain: Double, duration: TimeInterval) {
@@ -146,17 +109,13 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
     fadeIn = nil
   }
 
-  private func deactivateSession() {
-    try? session.setActive(false, options: .notifyOthersOnDeactivation)
-  }
-
   private func resolve(_ request: PlatformPlayRequest) throws -> URL {
     switch request.sourceType {
     case .system:
       guard let type = request.ringtoneType else {
         throw PigeonError(code: errorPlaybackFailed, message: "Missing ringtone type", details: nil)
       }
-      let url = Self.url(for: request.iosSound ?? Self.defaultIosSound(for: type))
+      let url = SystemSounds.url(for: type, iosSound: request.iosSound)
       return try readableFile(url.path, notFound: "System sound \(url.lastPathComponent) is not available")
     case .asset:
       guard let name = request.path, let path = assetPath(name, request.packageName) else {
@@ -169,7 +128,8 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
     case .uri:
       let uri = request.path ?? ""
       guard let url = URL(string: uri), url.isFileURL else {
-        throw PigeonError(code: errorUnavailable, message: "iOS plays only file:// URIs, not \(uri)", details: nil)
+        throw PigeonError(
+          code: errorUnavailable, message: "Only file:// URIs can play on this platform, not \(uri)", details: nil)
       }
       return try readableFile(url.path, notFound: "Cannot read file \(url.path)")
     }
@@ -181,62 +141,6 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
     }
     return URL(fileURLWithPath: path)
   }
-
-  static func defaultIosSound(for type: PlatformRingtoneType) -> PlatformIosSound {
-    switch type {
-    case .alarm: return .alarm
-    case .notification: return .triTone
-    case .ringtone: return .electronic
-    }
-  }
-
-  static func url(for sound: PlatformIosSound) -> URL {
-    systemSoundsDirectory.appendingPathComponent(soundFile(for: sound))
-  }
-
-  static func title(for sound: PlatformIosSound) -> String {
-    switch sound {
-    case .newMail: return "New Mail"
-    case .mailSent: return "Mail Sent"
-    case .receivedMessage: return "Received Message"
-    case .sentMessage: return "Sent Message"
-    case .alarm: return "Alarm"
-    case .lowPower: return "Low Power"
-    case .triTone: return "Tri-tone"
-    case .chime: return "Chime"
-    case .glass: return "Glass"
-    case .horn: return "Horn"
-    case .bell: return "Bell"
-    case .electronic: return "Electronic"
-    }
-  }
-
-  static func soundFile(for sound: PlatformIosSound) -> String {
-    switch sound {
-    case .newMail: return "new-mail.caf"
-    case .mailSent: return "mail-sent.caf"
-    case .receivedMessage: return "ReceivedMessage.caf"
-    case .sentMessage: return "SentMessage.caf"
-    case .alarm: return "alarm.caf"
-    case .lowPower: return "low_power.caf"
-    case .triTone: return "sms-received1.caf"
-    case .chime: return "sms-received2.caf"
-    case .glass: return "sms-received3.caf"
-    case .horn: return "sms-received4.caf"
-    case .bell: return "sms-received5.caf"
-    case .electronic: return "sms-received6.caf"
-    }
-  }
-
-  static func sessionConfiguration(
-    for usage: PlatformSoundUsage
-  ) -> (category: AVAudioSession.Category, options: AVAudioSession.CategoryOptions) {
-    switch usage {
-    case .alarm, .media: return (.playback, [])
-    case .ringtone: return (.soloAmbient, [])
-    case .notification: return (.ambient, [])
-    }
-  }
 }
 
 extension RingtonePlayer: AVAudioPlayerDelegate {
@@ -245,7 +149,7 @@ extension RingtonePlayer: AVAudioPlayerDelegate {
       guard let self, player === self.player else { return }
       self.player = nil
       self.cancelTimers()
-      self.deactivateSession()
+      self.session.deactivate()
       if flag {
         self.listener.onStateChanged(.completed)
       } else {
@@ -260,7 +164,7 @@ extension RingtonePlayer: AVAudioPlayerDelegate {
       guard let self, player === self.player else { return }
       self.player = nil
       self.cancelTimers()
-      self.deactivateSession()
+      self.session.deactivate()
       self.listener.onError(
         PigeonError(code: errorUnsupportedFormat, message: error?.localizedDescription, details: nil))
     }

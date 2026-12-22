@@ -1,5 +1,8 @@
 ## Unreleased
 
+- macOS support, for macOS 10.15 or later. A notification plays the alert sound
+  that the user picked in System Settings, and `systemSounds` lists the system
+  alert sounds.
 - `PlaybackOptions.fadeIn` raises the volume from silence to `volume` in the
   given time.
 

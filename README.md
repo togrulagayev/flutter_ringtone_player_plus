@@ -5,8 +5,8 @@
 [![CI](https://github.com/togrulagayev/flutter_ringtone_player_plus/actions/workflows/ci.yml/badge.svg)](https://github.com/togrulagayev/flutter_ringtone_player_plus/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Play system ringtones, alarms, notification sounds and custom audio on Android
-and iOS, with looping, volume and playback state.
+Play system ringtones, alarms, notification sounds and custom audio on Android,
+iOS and macOS, with looping, volume and playback state.
 
 ![Ringtones, alarms and your own sounds in Flutter apps for Android and iOS](doc/cover.png)
 
@@ -26,18 +26,19 @@ and iOS, with looping, volume and playback state.
 
 ## Platform support
 
-|  | Android | iOS |
-| --- | --- | --- |
-| Minimum version | 7.0 (API 24) | 15.0 |
-| Default sounds | The user's chosen sounds | Built-in sounds |
-| Sound list | Alarms, notifications and ringtones of the device | Built-in sounds |
-| Assets and files | ✓ | ✓ |
-| URIs | `content://`, `android.resource://`, `file://` | `file://` |
-| Looping, volume, fade-in, time limit and stop | ✓ | ✓ |
-| Playback events and `isPlaying()` | ✓ | ✓ |
-| Swift Package Manager | – | ✓ |
+|  | Android | iOS | macOS |
+| --- | --- | --- | --- |
+| Minimum version | 7.0 (API 24) | 15.0 | 10.15 |
+| Default sounds | The user's chosen sounds | Built-in sounds | The user's alert sound, built-in sounds |
+| Sound list | Alarms, notifications and ringtones of the device | Built-in sounds | Alert sounds |
+| Assets and files | ✓ | ✓ | ✓ |
+| URIs | `content://`, `android.resource://`, `file://` | `file://` | `file://` |
+| Looping, volume, fade-in, time limit and stop | ✓ | ✓ | ✓ |
+| Playback events and `isPlaying()` | ✓ | ✓ | ✓ |
+| `SoundUsage` | ✓ | ✓ | No effect |
+| Swift Package Manager | – | ✓ | ✓ |
 
-The package needs Flutter 3.44 or later. macOS and web support is planned.
+The package needs Flutter 3.44 or later. Web support is planned.
 
 ## Usage
 
@@ -132,6 +133,12 @@ Alarm and media sounds play even when the device is set to silent;
 notification sounds and ringtones follow the silent switch. A phone call or
 another audio interruption stops the sound. To keep a sound playing while your
 app is in the background, add `audio` to `UIBackgroundModes` in `Info.plist`.
+
+**macOS.** The default notification sound is the alert sound that the user
+picked in System Settings. macOS has no default alarm or ringtone, so these
+types play the built-in alert sounds Sosumi and Submarine. `iosSound` and
+`SoundUsage` have no effect, and other apps continue to play their audio. A
+sandboxed app can play only the files that it has permission to read.
 
 ## Testing
 
