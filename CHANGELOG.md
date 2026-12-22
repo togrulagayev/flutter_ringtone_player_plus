@@ -1,3 +1,8 @@
+## Unreleased
+
+- `PlaybackOptions.fadeIn` raises the volume from silence to `volume` in the
+  given time.
+
 ## 1.1.0
 
 - `RingtoneSource.uri` plays a sound from a URI, such as a `content://` URI

@@ -27,7 +27,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -76,6 +78,7 @@ class RingtonePlayerTest {
         looping: Boolean = false,
         usage: PlatformSoundUsage = PlatformSoundUsage.NOTIFICATION,
         timeoutMillis: Long? = null,
+        fadeInMillis: Long? = null,
     ) = PlatformPlayRequest(
         sourceType = sourceType,
         ringtoneType = ringtoneType,
@@ -84,16 +87,21 @@ class RingtonePlayerTest {
         looping = looping,
         usage = usage,
         timeoutMillis = timeoutMillis,
+        fadeInMillis = fadeInMillis,
     )
 
     private fun fileRequest(
         usage: PlatformSoundUsage = PlatformSoundUsage.NOTIFICATION,
+        gain: Double = 1.0,
         timeoutMillis: Long? = null,
+        fadeInMillis: Long? = null,
     ) = request(
         PlatformSourceType.FILE,
         path = File.createTempFile("sound", ".wav", context.cacheDir).path,
+        gain = gain,
         usage = usage,
         timeoutMillis = timeoutMillis,
+        fadeInMillis = fadeInMillis,
     )
 
     private fun waitOnMainLooper(millis: Long) {
@@ -254,6 +262,42 @@ class RingtonePlayerTest {
 
         verify(next, never()).release()
         assertTrue(player.isPlaying())
+    }
+
+    private fun MediaPlayer.volumes(): List<Float> {
+        val volumes = argumentCaptor<Float>()
+        verify(this, atLeastOnce()).setVolume(volumes.capture(), any())
+        return volumes.allValues
+    }
+
+    @Test
+    fun `a fade-in raises the volume from silence to the gain`() = runTest {
+        val player = newPlayer()
+        val mediaPlayer = startPlaying(player, fileRequest(gain = 0.8, fadeInMillis = 1000))
+        assertTrue(mediaPlayer.volumes().all { it == 0f })
+
+        waitOnMainLooper(500)
+        assertEquals(0.2f, mediaPlayer.volumes().last(), 0.001f)
+
+        waitOnMainLooper(500)
+        val volumes = mediaPlayer.volumes()
+        assertEquals(0.8f, volumes.last(), 0f)
+        assertEquals(volumes.sorted(), volumes)
+
+        waitOnMainLooper(1000)
+        assertEquals(volumes.size, mediaPlayer.volumes().size)
+    }
+
+    @Test
+    fun `a stopped sound does not change its volume`() = runTest {
+        val player = newPlayer()
+        val mediaPlayer = startPlaying(player, fileRequest(fadeInMillis = 1000))
+        player.stop()
+        val count = mediaPlayer.volumes().size
+
+        waitOnMainLooper(1000)
+
+        assertEquals(count, mediaPlayer.volumes().size)
     }
 
     @Test

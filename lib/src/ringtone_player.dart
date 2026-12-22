@@ -27,7 +27,7 @@ class RingtonePlayer {
   /// Completes once playback has started. Throws a [RingtoneException] if the
   /// sound cannot be played, a [RangeError] if [PlaybackOptions.volume] is
   /// outside 0.0 to 1.0, and an [ArgumentError] if [PlaybackOptions.timeout]
-  /// is not positive.
+  /// or [PlaybackOptions.fadeIn] is not positive.
   Future<void> play(
     RingtoneSource source, {
     PlaybackOptions options = const PlaybackOptions(),
@@ -36,11 +36,15 @@ class RingtonePlayer {
     if (!(volume >= 0 && volume <= 1)) {
       throw RangeError.range(volume, 0, 1, 'volume');
     }
-    final timeout = options.timeout;
-    if (timeout != null && timeout <= Duration.zero) {
-      throw ArgumentError.value(timeout, 'timeout', 'Must be positive');
-    }
+    _checkPositive(options.timeout, 'timeout');
+    _checkPositive(options.fadeIn, 'fadeIn');
     await _platform.play(source, options);
+  }
+
+  static void _checkPositive(Duration? duration, String name) {
+    if (duration != null && duration <= Duration.zero) {
+      throw ArgumentError.value(duration, name, 'Must be positive');
+    }
   }
 
   /// Plays the default alarm sound, repeating until [stop] is called unless

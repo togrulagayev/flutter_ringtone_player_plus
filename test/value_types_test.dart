@@ -100,6 +100,22 @@ void main() {
     );
   });
 
+  test('playback options include the fade-in', () {
+    const options = PlaybackOptions(fadeIn: Duration(seconds: 3));
+
+    expect(options, const PlaybackOptions(fadeIn: Duration(seconds: 3)));
+    expect(
+      options.hashCode,
+      const PlaybackOptions(fadeIn: Duration(seconds: 3)).hashCode,
+    );
+    expect(options, isNot(const PlaybackOptions()));
+    expect(
+      options.toString(),
+      'PlaybackOptions(volume: 1.0, looping: false, usage: null, '
+      'fadeIn: 0:00:03.000000)',
+    );
+  });
+
   test('system sound info compares by value', () {
     final info = SystemSoundInfo(
       title: 'Argon',

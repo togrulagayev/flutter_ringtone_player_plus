@@ -69,6 +69,10 @@ class PlatformPlayRequest {
 
   /// Stops the sound after this many milliseconds. Null means no limit.
   int? timeoutMillis;
+
+  /// Raises the volume from silence to [gain] in this many milliseconds. Null
+  /// means that the sound starts at [gain].
+  int? fadeInMillis;
 }
 
 class PlatformSystemSound {

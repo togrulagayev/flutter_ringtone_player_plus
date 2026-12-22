@@ -247,6 +247,9 @@ struct PlatformPlayRequest: Hashable, CustomStringConvertible {
   var usage: PlatformSoundUsage
   /// Stops the sound after this many milliseconds. Null means no limit.
   var timeoutMillis: Int64? = nil
+  /// Raises the volume from silence to [gain] in this many milliseconds. Null
+  /// means that the sound starts at [gain].
+  var fadeInMillis: Int64? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -260,6 +263,7 @@ struct PlatformPlayRequest: Hashable, CustomStringConvertible {
     let looping = pigeonVar_list[6] as! Bool
     let usage = pigeonVar_list[7] as! PlatformSoundUsage
     let timeoutMillis: Int64? = nilOrValue(pigeonVar_list[8])
+    let fadeInMillis: Int64? = nilOrValue(pigeonVar_list[9])
 
     return PlatformPlayRequest(
       sourceType: sourceType,
@@ -270,7 +274,8 @@ struct PlatformPlayRequest: Hashable, CustomStringConvertible {
       gain: gain,
       looping: looping,
       usage: usage,
-      timeoutMillis: timeoutMillis
+      timeoutMillis: timeoutMillis,
+      fadeInMillis: fadeInMillis
     )
   }
   func toList() -> [Any?] {
@@ -284,13 +289,14 @@ struct PlatformPlayRequest: Hashable, CustomStringConvertible {
       looping,
       usage,
       timeoutMillis,
+      fadeInMillis,
     ]
   }
   static func == (lhs: PlatformPlayRequest, rhs: PlatformPlayRequest) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.sourceType, rhs.sourceType) && MessagesPigeonInternal.deepEquals(lhs.ringtoneType, rhs.ringtoneType) && MessagesPigeonInternal.deepEquals(lhs.iosSound, rhs.iosSound) && MessagesPigeonInternal.deepEquals(lhs.path, rhs.path) && MessagesPigeonInternal.deepEquals(lhs.packageName, rhs.packageName) && MessagesPigeonInternal.deepEquals(lhs.gain, rhs.gain) && MessagesPigeonInternal.deepEquals(lhs.looping, rhs.looping) && MessagesPigeonInternal.deepEquals(lhs.usage, rhs.usage) && MessagesPigeonInternal.deepEquals(lhs.timeoutMillis, rhs.timeoutMillis)
+    return MessagesPigeonInternal.deepEquals(lhs.sourceType, rhs.sourceType) && MessagesPigeonInternal.deepEquals(lhs.ringtoneType, rhs.ringtoneType) && MessagesPigeonInternal.deepEquals(lhs.iosSound, rhs.iosSound) && MessagesPigeonInternal.deepEquals(lhs.path, rhs.path) && MessagesPigeonInternal.deepEquals(lhs.packageName, rhs.packageName) && MessagesPigeonInternal.deepEquals(lhs.gain, rhs.gain) && MessagesPigeonInternal.deepEquals(lhs.looping, rhs.looping) && MessagesPigeonInternal.deepEquals(lhs.usage, rhs.usage) && MessagesPigeonInternal.deepEquals(lhs.timeoutMillis, rhs.timeoutMillis) && MessagesPigeonInternal.deepEquals(lhs.fadeInMillis, rhs.fadeInMillis)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -304,10 +310,11 @@ struct PlatformPlayRequest: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: looping, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: usage, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: timeoutMillis, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: fadeInMillis, hasher: &hasher)
   }
 
   public var description: String {
-    return "PlatformPlayRequest(sourceType: \(String(describing: sourceType)), ringtoneType: \(String(describing: ringtoneType)), iosSound: \(String(describing: iosSound)), path: \(String(describing: path)), packageName: \(String(describing: packageName)), gain: \(String(describing: gain)), looping: \(String(describing: looping)), usage: \(String(describing: usage)), timeoutMillis: \(String(describing: timeoutMillis)))"
+    return "PlatformPlayRequest(sourceType: \(String(describing: sourceType)), ringtoneType: \(String(describing: ringtoneType)), iosSound: \(String(describing: iosSound)), path: \(String(describing: path)), packageName: \(String(describing: packageName)), gain: \(String(describing: gain)), looping: \(String(describing: looping)), usage: \(String(describing: usage)), timeoutMillis: \(String(describing: timeoutMillis)), fadeInMillis: \(String(describing: fadeInMillis)))"
   }
 }
 

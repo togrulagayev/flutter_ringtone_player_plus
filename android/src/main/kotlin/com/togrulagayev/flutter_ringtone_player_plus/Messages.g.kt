@@ -302,7 +302,12 @@ data class PlatformPlayRequest (
   val looping: Boolean,
   val usage: PlatformSoundUsage,
   /** Stops the sound after this many milliseconds. Null means no limit. */
-  val timeoutMillis: Long? = null
+  val timeoutMillis: Long? = null,
+  /**
+   * Raises the volume from silence to [gain] in this many milliseconds. Null
+   * means that the sound starts at [gain].
+   */
+  val fadeInMillis: Long? = null
 )
  {
   companion object {
@@ -316,7 +321,8 @@ data class PlatformPlayRequest (
       val looping = pigeonVar_list[6] as Boolean
       val usage = pigeonVar_list[7] as PlatformSoundUsage
       val timeoutMillis = pigeonVar_list[8] as Long?
-      return PlatformPlayRequest(sourceType, ringtoneType, iosSound, path, packageName, gain, looping, usage, timeoutMillis)
+      val fadeInMillis = pigeonVar_list[9] as Long?
+      return PlatformPlayRequest(sourceType, ringtoneType, iosSound, path, packageName, gain, looping, usage, timeoutMillis, fadeInMillis)
     }
   }
   fun toList(): List<Any?> {
@@ -330,6 +336,7 @@ data class PlatformPlayRequest (
       looping,
       usage,
       timeoutMillis,
+      fadeInMillis,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -340,7 +347,7 @@ data class PlatformPlayRequest (
       return true
     }
     val other = other as PlatformPlayRequest
-    return MessagesPigeonUtils.deepEquals(this.sourceType, other.sourceType) && MessagesPigeonUtils.deepEquals(this.ringtoneType, other.ringtoneType) && MessagesPigeonUtils.deepEquals(this.iosSound, other.iosSound) && MessagesPigeonUtils.deepEquals(this.path, other.path) && MessagesPigeonUtils.deepEquals(this.packageName, other.packageName) && MessagesPigeonUtils.deepEquals(this.gain, other.gain) && MessagesPigeonUtils.deepEquals(this.looping, other.looping) && MessagesPigeonUtils.deepEquals(this.usage, other.usage) && MessagesPigeonUtils.deepEquals(this.timeoutMillis, other.timeoutMillis)
+    return MessagesPigeonUtils.deepEquals(this.sourceType, other.sourceType) && MessagesPigeonUtils.deepEquals(this.ringtoneType, other.ringtoneType) && MessagesPigeonUtils.deepEquals(this.iosSound, other.iosSound) && MessagesPigeonUtils.deepEquals(this.path, other.path) && MessagesPigeonUtils.deepEquals(this.packageName, other.packageName) && MessagesPigeonUtils.deepEquals(this.gain, other.gain) && MessagesPigeonUtils.deepEquals(this.looping, other.looping) && MessagesPigeonUtils.deepEquals(this.usage, other.usage) && MessagesPigeonUtils.deepEquals(this.timeoutMillis, other.timeoutMillis) && MessagesPigeonUtils.deepEquals(this.fadeInMillis, other.fadeInMillis)
   }
 
   override fun hashCode(): Int {
@@ -354,10 +361,11 @@ data class PlatformPlayRequest (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.looping)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.usage)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.timeoutMillis)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.fadeInMillis)
     return result
   }
   override fun toString(): String {
-    return "PlatformPlayRequest(sourceType=$sourceType, ringtoneType=$ringtoneType, iosSound=$iosSound, path=$path, packageName=$packageName, gain=$gain, looping=$looping, usage=$usage, timeoutMillis=$timeoutMillis)"
+    return "PlatformPlayRequest(sourceType=$sourceType, ringtoneType=$ringtoneType, iosSound=$iosSound, path=$path, packageName=$packageName, gain=$gain, looping=$looping, usage=$usage, timeoutMillis=$timeoutMillis, fadeInMillis=$fadeInMillis)"
   }
 }
 

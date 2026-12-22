@@ -10,11 +10,14 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
     return URL(fileURLWithPath: root + "/System/Library/Audio/UISounds")
   }()
 
+  private static let fadeInStep: TimeInterval = 0.05
+
   private let assetPath: (String, String?) -> String?
   private let listener: PlaybackListener
   private let session: AVAudioSession
-  private var player: AVAudioPlayer?
+  private(set) var player: AVAudioPlayer?
   private var timeout: DispatchWorkItem?
+  private var fadeIn: Timer?
 
   init(
     assetPath: @escaping (String, String?) -> String?,
@@ -50,7 +53,7 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
       throw PigeonError(code: errorUnsupportedFormat, message: error.localizedDescription, details: nil)
     }
     player.numberOfLoops = request.looping ? -1 : 0
-    player.volume = Float(request.gain)
+    player.volume = request.fadeInMillis == nil ? Float(request.gain) : 0
     player.delegate = self
 
     do {
@@ -67,6 +70,9 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
       throw PigeonError(code: errorPlaybackFailed, message: "AVAudioPlayer could not start playback", details: nil)
     }
     self.player = player
+    if let millis = request.fadeInMillis {
+      startFadeIn(player, gain: request.gain, duration: TimeInterval(millis) / 1000)
+    }
     if let millis = request.timeoutMillis {
       let timeout = DispatchWorkItem { [weak self] in self?.release(notifyStopped: true) }
       self.timeout = timeout
@@ -96,7 +102,7 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
   private func release(notifyStopped: Bool, deactivateSession shouldDeactivate: Bool = true) {
     guard let player else { return }
     self.player = nil
-    cancelTimeout()
+    cancelTimers()
     player.delegate = nil
     player.stop()
     if shouldDeactivate { deactivateSession() }
@@ -114,9 +120,30 @@ final class RingtonePlayer: NSObject, RingtonePlayerHostApi {
     DispatchQueue.main.async { [weak self] in self?.release(notifyStopped: true) }
   }
 
-  private func cancelTimeout() {
+  private func startFadeIn(_ player: AVAudioPlayer, gain: Double, duration: TimeInterval) {
+    let start = ProcessInfo.processInfo.systemUptime
+    let timer = Timer(timeInterval: Self.fadeInStep, repeats: true) { timer in
+      let elapsed = ProcessInfo.processInfo.systemUptime - start
+      player.volume = Float(Self.fadeInGain(gain, elapsed: elapsed, duration: duration))
+      if elapsed >= duration { timer.invalidate() }
+    }
+    fadeIn = timer
+    // The common modes keep the timer active while the user scrolls.
+    RunLoop.main.add(timer, forMode: .common)
+  }
+
+  // The square makes the loudness rise evenly, as for PlaybackOptions.volume.
+  static func fadeInGain(_ gain: Double, elapsed: TimeInterval, duration: TimeInterval) -> Double {
+    guard elapsed < duration else { return gain }
+    let progress = elapsed / duration
+    return gain * progress * progress
+  }
+
+  private func cancelTimers() {
     timeout?.cancel()
     timeout = nil
+    fadeIn?.invalidate()
+    fadeIn = nil
   }
 
   private func deactivateSession() {
@@ -217,7 +244,7 @@ extension RingtonePlayer: AVAudioPlayerDelegate {
     DispatchQueue.main.async { [weak self] in
       guard let self, player === self.player else { return }
       self.player = nil
-      self.cancelTimeout()
+      self.cancelTimers()
       self.deactivateSession()
       if flag {
         self.listener.onStateChanged(.completed)
@@ -232,7 +259,7 @@ extension RingtonePlayer: AVAudioPlayerDelegate {
     DispatchQueue.main.async { [weak self] in
       guard let self, player === self.player else { return }
       self.player = nil
-      self.cancelTimeout()
+      self.cancelTimers()
       self.deactivateSession()
       self.listener.onError(
         PigeonError(code: errorUnsupportedFormat, message: error?.localizedDescription, details: nil))

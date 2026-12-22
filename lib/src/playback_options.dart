@@ -28,6 +28,7 @@ class PlaybackOptions {
     this.looping = false,
     this.usage,
     this.timeout,
+    this.fadeIn,
   });
 
   /// Loudness from 0.0 (silent) to 1.0 (full), relative to the device volume
@@ -53,6 +54,13 @@ class PlaybackOptions {
   /// called. Use it to limit how long an alarm or a ringtone loops.
   final Duration? timeout;
 
+  /// How long the volume rises from silence to [volume] after the sound
+  /// starts, or null to start at [volume].
+  ///
+  /// If the sound is [looping], the volume rises only once, also when
+  /// [fadeIn] is longer than the sound. The [timeout] includes this time.
+  final Duration? fadeIn;
+
   /// The [SoundUsage] that applies when playing [source]: [usage] if set,
   /// otherwise the default for that source.
   SoundUsage usageFor(RingtoneSource source) =>
@@ -70,13 +78,15 @@ class PlaybackOptions {
       other.volume == volume &&
       other.looping == looping &&
       other.usage == usage &&
-      other.timeout == timeout;
+      other.timeout == timeout &&
+      other.fadeIn == fadeIn;
 
   @override
-  int get hashCode => Object.hash(volume, looping, usage, timeout);
+  int get hashCode => Object.hash(volume, looping, usage, timeout, fadeIn);
 
   @override
   String toString() =>
       'PlaybackOptions(volume: $volume, looping: $looping, '
-      'usage: ${usage?.name}${timeout == null ? '' : ', timeout: $timeout'})';
+      'usage: ${usage?.name}${timeout == null ? '' : ', timeout: $timeout'}'
+      '${fadeIn == null ? '' : ', fadeIn: $fadeIn'})';
 }

@@ -136,6 +136,7 @@ class PlatformPlayRequest {
     required this.looping,
     required this.usage,
     this.timeoutMillis,
+    this.fadeInMillis,
   });
 
   PlatformSourceType sourceType;
@@ -162,6 +163,10 @@ class PlatformPlayRequest {
   /// Stops the sound after this many milliseconds. Null means no limit.
   int? timeoutMillis;
 
+  /// Raises the volume from silence to [gain] in this many milliseconds. Null
+  /// means that the sound starts at [gain].
+  int? fadeInMillis;
+
   List<Object?> _toList() {
     return <Object?>[
       sourceType,
@@ -173,6 +178,7 @@ class PlatformPlayRequest {
       looping,
       usage,
       timeoutMillis,
+      fadeInMillis,
     ];
   }
 
@@ -192,6 +198,7 @@ class PlatformPlayRequest {
       looping: result[6]! as bool,
       usage: result[7]! as PlatformSoundUsage,
       timeoutMillis: result[8] as int?,
+      fadeInMillis: result[9] as int?,
     );
   }
 
@@ -212,7 +219,8 @@ class PlatformPlayRequest {
         _deepEquals(gain, other.gain) &&
         _deepEquals(looping, other.looping) &&
         _deepEquals(usage, other.usage) &&
-        _deepEquals(timeoutMillis, other.timeoutMillis);
+        _deepEquals(timeoutMillis, other.timeoutMillis) &&
+        _deepEquals(fadeInMillis, other.fadeInMillis);
   }
 
   @override
@@ -221,7 +229,7 @@ class PlatformPlayRequest {
 
   @override
   String toString() {
-    return 'PlatformPlayRequest(sourceType: $sourceType, ringtoneType: $ringtoneType, iosSound: $iosSound, path: $path, packageName: $packageName, gain: $gain, looping: $looping, usage: $usage, timeoutMillis: $timeoutMillis)';
+    return 'PlatformPlayRequest(sourceType: $sourceType, ringtoneType: $ringtoneType, iosSound: $iosSound, path: $path, packageName: $packageName, gain: $gain, looping: $looping, usage: $usage, timeoutMillis: $timeoutMillis, fadeInMillis: $fadeInMillis)';
   }
 }
 
