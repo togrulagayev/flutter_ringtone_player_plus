@@ -10,7 +10,7 @@ import 'package:pigeon/pigeon.dart';
       package: 'com.togrulagayev.flutter_ringtone_player_plus',
     ),
     swiftOut:
-        'ios/flutter_ringtone_player_plus/Sources/flutter_ringtone_player_plus/Messages.g.swift',
+        'darwin/flutter_ringtone_player_plus/Sources/flutter_ringtone_player_plus/Messages.g.swift',
   ),
 )
 const String errorSourceNotFound = 'source-not-found';
