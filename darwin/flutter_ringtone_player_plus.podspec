@@ -1,9 +1,9 @@
 Pod::Spec.new do |s|
   s.name             = 'flutter_ringtone_player_plus'
-  s.version          = '1.1.0'
-  s.summary          = 'Play system ringtones, alarms, notification sounds and custom audio on Android, iOS and macOS, with looping, volume and playback state.'
+  s.version          = '1.2.0'
+  s.summary          = 'Play system ringtones, alarms, notification sounds and custom audio on Android, iOS, macOS and web, with looping, volume and playback state.'
   s.description      = <<-DESC
-Play system ringtones, alarms, notification sounds and custom audio on Android, iOS and macOS, with looping, volume and playback state.
+Play system ringtones, alarms, notification sounds and custom audio on Android, iOS, macOS and web, with looping, volume and playback state.
                        DESC
   s.homepage         = 'https://github.com/togrulagayev/flutter_ringtone_player_plus'
   s.license          = { :file => '../LICENSE' }

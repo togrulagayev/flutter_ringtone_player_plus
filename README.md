@@ -8,7 +8,7 @@
 Play system ringtones, alarms, notification sounds and custom audio on Android,
 iOS, macOS and web, with looping, volume and playback state.
 
-![Ringtones, alarms and your own sounds in Flutter apps for Android and iOS](doc/cover.png)
+![Ringtones, alarms and your own sounds in Flutter apps for Android, iOS, macOS and web](doc/cover.png)
 
 ## Features
 
@@ -16,8 +16,8 @@ iOS, macOS and web, with looping, volume and playback state.
 - A list of the sounds on the device, for a sound picker in your app
 - Flutter assets, audio files and URIs, such as a `content://` URI from the
   Android ringtone picker
-- Looping, a time limit, a fade-in, a volume scale that matches how loud sounds are
-  perceived, and alarm, notification, ringtone or media audio
+- Looping, a time limit, a fade-in, a volume scale that matches how loud sounds
+  are perceived, and alarm, notification, ringtone or media audio
 - One player for all isolates and Flutter engines of the app, so the UI can
   stop a sound that a background task started
 - Playback events, `isPlaying()` and typed errors

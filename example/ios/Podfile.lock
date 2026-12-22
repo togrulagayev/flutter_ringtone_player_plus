@@ -1,6 +1,6 @@
 PODS:
   - Flutter (1.0.0)
-  - flutter_ringtone_player_plus (1.1.0):
+  - flutter_ringtone_player_plus (1.2.0):
     - Flutter
     - FlutterMacOS
   - integration_test (0.0.1):
@@ -21,7 +21,7 @@ EXTERNAL SOURCES:
 
 SPEC CHECKSUMS:
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
-  flutter_ringtone_player_plus: ad26c80ae30dad48220bb43e9650d706ccfd5436
+  flutter_ringtone_player_plus: df28eda58abd8f1d6795507e7c3613e2bcb13c90
   integration_test: 4a889634ef21a45d28d50d622cf412dc6d9f586e
 
 PODFILE CHECKSUM: 3ba3a73b1b12adcf321a227a745625fe0888cc82
