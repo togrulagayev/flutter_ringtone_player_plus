@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_ringtone_player_plus/flutter_ringtone_player_plus.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,6 +63,9 @@ enum DemoSound {
   const DemoSound(this.label);
 
   final String label;
+
+  /// Browsers have no system sounds and cannot open file paths.
+  static const available = kIsWeb ? [asset] : values;
 }
 
 class PlayerPage extends StatefulWidget {
@@ -78,7 +82,7 @@ class _PlayerPageState extends State<PlayerPage> {
   static const _timeouts = [null, Duration(seconds: 5), Duration(seconds: 30)];
 
   late final StreamSubscription<PlaybackState> _states;
-  DemoSound _sound = DemoSound.alarm;
+  DemoSound _sound = DemoSound.available.first;
   double _volume = 1;
   bool _looping = false;
   SoundUsage? _usage;
@@ -197,7 +201,7 @@ class _PlayerPageState extends State<PlayerPage> {
             title: 'Sound',
             children: [
               _Chips([
-                for (final sound in DemoSound.values)
+                for (final sound in DemoSound.available)
                   ChoiceChip(
                     key: ValueKey(sound),
                     label: Text(sound.label),

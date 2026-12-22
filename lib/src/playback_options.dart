@@ -6,7 +6,7 @@ import 'ringtone_source.dart';
 /// How the system treats a sound: which volume applies to it and whether it
 /// is heard in silent mode.
 ///
-/// On macOS, the usage has no effect.
+/// On macOS and web, the usage has no effect.
 enum SoundUsage {
   /// An alarm. It is heard even when the device is in silent mode.
   alarm,

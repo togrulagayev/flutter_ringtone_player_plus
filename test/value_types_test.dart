@@ -95,7 +95,7 @@ void main() {
     expect(options, isNot(const PlaybackOptions()));
     expect(
       options.toString(),
-      'PlaybackOptions(volume: 1.0, looping: false, usage: null, '
+      'PlaybackOptions(volume: ${1.0}, looping: false, usage: null, '
       'timeout: 0:00:30.000000)',
     );
   });
@@ -111,7 +111,7 @@ void main() {
     expect(options, isNot(const PlaybackOptions()));
     expect(
       options.toString(),
-      'PlaybackOptions(volume: 1.0, looping: false, usage: null, '
+      'PlaybackOptions(volume: ${1.0}, looping: false, usage: null, '
       'fadeIn: 0:00:03.000000)',
     );
   });

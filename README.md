@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Play system ringtones, alarms, notification sounds and custom audio on Android,
-iOS and macOS, with looping, volume and playback state.
+iOS, macOS and web, with looping, volume and playback state.
 
 ![Ringtones, alarms and your own sounds in Flutter apps for Android and iOS](doc/cover.png)
 
@@ -26,19 +26,20 @@ iOS and macOS, with looping, volume and playback state.
 
 ## Platform support
 
-|  | Android | iOS | macOS |
-| --- | --- | --- | --- |
-| Minimum version | 7.0 (API 24) | 15.0 | 10.15 |
-| Default sounds | The user's chosen sounds | Built-in sounds | The user's alert sound, built-in sounds |
-| Sound list | Alarms, notifications and ringtones of the device | Built-in sounds | Alert sounds |
-| Assets and files | ✓ | ✓ | ✓ |
-| URIs | `content://`, `android.resource://`, `file://` | `file://` | `file://` |
-| Looping, volume, fade-in, time limit and stop | ✓ | ✓ | ✓ |
-| Playback events and `isPlaying()` | ✓ | ✓ | ✓ |
-| `SoundUsage` | ✓ | ✓ | No effect |
-| Swift Package Manager | – | ✓ | ✓ |
+|  | Android | iOS | macOS | Web |
+| --- | --- | --- | --- | --- |
+| Minimum version | 7.0 (API 24) | 15.0 | 10.15 | – |
+| Default sounds | The user's chosen sounds | Built-in sounds | The user's alert sound, built-in sounds | – |
+| Sound list | Alarms, notifications and ringtones of the device | Built-in sounds | Alert sounds | Empty |
+| Assets | ✓ | ✓ | ✓ | ✓ |
+| Files | ✓ | ✓ | ✓ | – |
+| URIs | `content://`, `android.resource://`, `file://` | `file://` | `file://` | `https://`, `http://`, `blob:`, `data:` |
+| Looping, volume, fade-in, time limit and stop | ✓ | ✓ | ✓ | ✓ |
+| Playback events and `isPlaying()` | ✓ | ✓ | ✓ | ✓ |
+| `SoundUsage` | ✓ | ✓ | No effect | No effect |
+| Swift Package Manager | – | ✓ | ✓ | – |
 
-The package needs Flutter 3.44 or later. Web support is planned.
+The package needs Flutter 3.44 or later. Web apps can use WebAssembly.
 
 ## Usage
 
@@ -139,6 +140,25 @@ picked in System Settings. macOS has no default alarm or ringtone, so these
 types play the built-in alert sounds Sosumi and Submarine. `iosSound` and
 `SoundUsage` have no effect, and other apps continue to play their audio. A
 sandboxed app can play only the files that it has permission to read.
+
+**Web.** Browsers have no system sounds, so `RingtoneSource.system`,
+`playAlarm()`, `playNotification()` and `playRingtone()` throw a
+`RingtoneException` with `RingtoneErrorCode.unavailable`. Play an asset or a URI
+instead:
+
+```dart
+await player.play(
+  kIsWeb
+      ? const RingtoneSource.asset('assets/sounds/alarm.mp3')
+      : const RingtoneSource.system(RingtoneType.alarm),
+);
+```
+
+Browsers block sounds until the user interacts with the page. Play the first
+sound after a user action, such as a tap. Before that, `play` throws a
+`RingtoneException` with `RingtoneErrorCode.playbackFailed`. Some browsers, such
+as Safari on iOS, do not let a page change the volume, so `volume` and `fadeIn`
+can have no effect there.
 
 ## Testing
 
