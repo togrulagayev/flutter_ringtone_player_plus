@@ -1,6 +1,10 @@
 import AVFoundation
 import XCTest
 
+#if os(macOS)
+  import FlutterMacOS
+#endif
+
 @testable import flutter_ringtone_player_plus
 
 @MainActor
@@ -70,21 +74,6 @@ final class RingtonePlayerTests: XCTestCase {
     XCTAssertEqual(listener.states, [.playing, .stopped, .playing, .stopped, .playing])
   }
 
-  func testEveryIosSystemSoundFileExists() {
-    for sound in PlatformIosSound.allCases {
-      let url = RingtonePlayer.systemSoundsDirectory.appendingPathComponent(RingtonePlayer.soundFile(for: sound))
-      XCTAssertTrue(FileManager.default.isReadableFile(atPath: url.path), "\(sound) is missing at \(url.path)")
-    }
-  }
-
-  func testPlaysAChosenIosSound() async throws {
-    try await player.play(request: PlatformPlayRequest(
-      sourceType: .system, ringtoneType: .notification, iosSound: .glass, gain: 0.1, looping: false,
-      usage: .notification))
-
-    XCTAssertEqual(listener.states, [.playing])
-  }
-
   func testMissingFileIsSourceNotFound() async {
     await assertPigeonError(errorSourceNotFound) {
       try await self.player.play(request: self.fileRequest(URL(fileURLWithPath: "/missing/sound.wav")))
@@ -105,37 +94,6 @@ final class RingtonePlayerTests: XCTestCase {
     await assertPigeonError(errorUnsupportedFormat) {
       try await self.player.play(request: self.fileRequest(url))
     }
-  }
-
-  func testAnInterruptionStopsTheSound() async throws {
-    try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true))
-
-    postSessionNotification(
-      AVAudioSession.interruptionNotification,
-      userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
-    await drainMainQueue()
-
-    XCTAssertEqual(listener.states, [.playing, .stopped])
-  }
-
-  func testTheEndOfAnInterruptionChangesNothing() async throws {
-    try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true))
-
-    postSessionNotification(
-      AVAudioSession.interruptionNotification,
-      userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.ended.rawValue])
-    await drainMainQueue()
-
-    XCTAssertEqual(listener.states, [.playing])
-  }
-
-  func testAMediaServicesResetStopsTheSound() async throws {
-    try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true))
-
-    postSessionNotification(AVAudioSession.mediaServicesWereResetNotification)
-    await drainMainQueue()
-
-    XCTAssertEqual(listener.states, [.playing, .stopped])
   }
 
   func testATimeoutStopsTheSound() async throws {
@@ -229,31 +187,124 @@ final class RingtonePlayerTests: XCTestCase {
     }
   }
 
-  func testSystemSoundsListsEveryBuiltInSound() async throws {
-    let sounds = try await player.systemSounds(type: .alarm)
-
-    XCTAssertEqual(sounds.map(\.iosSound), PlatformIosSound.allCases.map { Optional($0) })
-    XCTAssertEqual(sounds.first?.title, "New Mail")
-    XCTAssertEqual(sounds.first(where: { $0.iosSound == .triTone })?.title, "Tri-tone")
-    XCTAssertTrue(sounds.allSatisfy { $0.uri == nil })
-  }
-
-  func testSessionConfigurationForEachUsage() {
-    XCTAssertEqual(RingtonePlayer.sessionConfiguration(for: .alarm).category, .playback)
-    XCTAssertEqual(RingtonePlayer.sessionConfiguration(for: .media).category, .playback)
-    XCTAssertEqual(RingtonePlayer.sessionConfiguration(for: .ringtone).category, .soloAmbient)
-    XCTAssertEqual(RingtonePlayer.sessionConfiguration(for: .notification).category, .ambient)
-  }
-
-  private func postSessionNotification(_ name: Notification.Name, userInfo: [AnyHashable: Any]? = nil) {
-    NotificationCenter.default.post(name: name, object: AVAudioSession.sharedInstance(), userInfo: userInfo)
-  }
-
-  private func drainMainQueue() async {
-    await withCheckedContinuation { continuation in
-      DispatchQueue.main.async { continuation.resume() }
+  #if os(iOS)
+    func testEveryIosSystemSoundFileExists() {
+      for sound in PlatformIosSound.allCases {
+        let url = SystemSounds.url(for: sound)
+        XCTAssertTrue(FileManager.default.isReadableFile(atPath: url.path), "\(sound) is missing at \(url.path)")
+      }
     }
-  }
+
+    func testPlaysAChosenIosSound() async throws {
+      try await player.play(request: PlatformPlayRequest(
+        sourceType: .system, ringtoneType: .notification, iosSound: .glass, gain: 0.1, looping: false,
+        usage: .notification))
+
+      XCTAssertEqual(listener.states, [.playing])
+    }
+
+    func testSystemSoundsListsEveryBuiltInSound() async throws {
+      let sounds = try await player.systemSounds(type: .alarm)
+
+      XCTAssertEqual(sounds.map(\.iosSound), PlatformIosSound.allCases.map { Optional($0) })
+      XCTAssertEqual(sounds.first?.title, "New Mail")
+      XCTAssertEqual(sounds.first(where: { $0.iosSound == .triTone })?.title, "Tri-tone")
+      XCTAssertTrue(sounds.allSatisfy { $0.uri == nil })
+    }
+
+    func testAnInterruptionStopsTheSound() async throws {
+      try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true))
+
+      postSessionNotification(
+        AVAudioSession.interruptionNotification,
+        userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
+      await drainMainQueue()
+
+      XCTAssertEqual(listener.states, [.playing, .stopped])
+    }
+
+    func testTheEndOfAnInterruptionChangesNothing() async throws {
+      try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true))
+
+      postSessionNotification(
+        AVAudioSession.interruptionNotification,
+        userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.ended.rawValue])
+      await drainMainQueue()
+
+      XCTAssertEqual(listener.states, [.playing])
+    }
+
+    func testAMediaServicesResetStopsTheSound() async throws {
+      try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true))
+
+      postSessionNotification(AVAudioSession.mediaServicesWereResetNotification)
+      await drainMainQueue()
+
+      XCTAssertEqual(listener.states, [.playing, .stopped])
+    }
+
+    func testSessionConfigurationForEachUsage() {
+      XCTAssertEqual(AudioSession.configuration(for: .alarm).category, .playback)
+      XCTAssertEqual(AudioSession.configuration(for: .media).category, .playback)
+      XCTAssertEqual(AudioSession.configuration(for: .ringtone).category, .soloAmbient)
+      XCTAssertEqual(AudioSession.configuration(for: .notification).category, .ambient)
+    }
+
+    private func postSessionNotification(_ name: Notification.Name, userInfo: [AnyHashable: Any]? = nil) {
+      NotificationCenter.default.post(name: name, object: AVAudioSession.sharedInstance(), userInfo: userInfo)
+    }
+
+    private func drainMainQueue() async {
+      await withCheckedContinuation { continuation in
+        DispatchQueue.main.async { continuation.resume() }
+      }
+    }
+  #elseif os(macOS)
+    func testEveryDefaultSoundExists() {
+      for type in [PlatformRingtoneType.alarm, .notification, .ringtone] {
+        let url = SystemSounds.url(for: type, iosSound: nil)
+        XCTAssertTrue(FileManager.default.isReadableFile(atPath: url.path), "\(type) is missing at \(url.path)")
+      }
+    }
+
+    func testTheNotificationSoundIsTheAlertSoundOfTheUser() throws {
+      let suite = "RingtonePlayerTests"
+      let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+
+      defaults.set("/System/Library/Sounds/Ping.aiff", forKey: "com.apple.sound.beep.sound")
+      XCTAssertEqual(SystemSounds.alertSound(in: defaults)?.path, "/System/Library/Sounds/Ping.aiff")
+
+      defaults.set("/missing/sound.aiff", forKey: "com.apple.sound.beep.sound")
+      XCTAssertNil(SystemSounds.alertSound(in: defaults))
+    }
+
+    func testSystemSoundsListsTheAlertSoundsAsFileURIs() async throws {
+      let sounds = try await player.systemSounds(type: .alarm)
+
+      XCTAssertEqual(sounds.map(\.title), sounds.map(\.title).sorted())
+      XCTAssertTrue(sounds.allSatisfy { $0.iosSound == nil })
+      let glass = try XCTUnwrap(sounds.first { $0.title == "Glass" })
+      XCTAssertEqual(glass.uri, "file:///System/Library/Sounds/Glass.aiff")
+
+      try await player.play(request: PlatformPlayRequest(
+        sourceType: .uri, path: glass.uri, gain: 0.1, looping: false, usage: .notification))
+      XCTAssertEqual(listener.states, [.playing])
+    }
+
+    func testTheEngineReleasesThePluginWhenItEnds() {
+      let name = "FlutterRingtonePlayerPlusPlugin"
+      weak var plugin: NSObject?
+      autoreleasepool {
+        let engine = FlutterEngine(name: "test", project: nil, allowHeadlessExecution: true)
+        FlutterRingtonePlayerPlusPlugin.register(with: engine.registrar(forPlugin: name))
+        plugin = engine.valuePublished(byPlugin: name)
+        XCTAssertTrue(plugin is FlutterRingtonePlayerPlusPlugin)
+      }
+
+      XCTAssertNil(plugin)
+    }
+  #endif
 
   private func fileRequest(
     _ url: URL, looping: Bool = false, timeoutMillis: Int64? = nil, fadeInMillis: Int64? = nil

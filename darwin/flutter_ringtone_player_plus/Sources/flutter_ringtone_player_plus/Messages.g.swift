@@ -321,7 +321,7 @@ struct PlatformPlayRequest: Hashable, CustomStringConvertible {
 /// Generated class from Pigeon that represents data sent in messages.
 struct PlatformSystemSound: Hashable, CustomStringConvertible {
   var title: String
-  /// The URI of the sound on Android.
+  /// The URI of the sound on Android and macOS.
   var uri: String? = nil
   /// The built-in sound on iOS.
   var iosSound: PlatformIosSound? = nil

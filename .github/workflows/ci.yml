@@ -220,6 +220,41 @@ jobs:
           git checkout -- ios
           flutter build ios --simulator --debug
 
+  macos:
+    name: macOS
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Run unit tests
+        working-directory: example
+        run: |
+          flutter build macos --debug --config-only
+          xcodebuild test -workspace macos/Runner.xcworkspace -scheme Runner \
+            -destination "platform=macOS,arch=$(uname -m)"
+
+      - name: Run integration tests
+        working-directory: example
+        timeout-minutes: 15
+        run: flutter test integration_test -d macos
+
+      # The steps above use Swift Package Manager, which is the default, and
+      # change the Xcode project. Restore the project and build with CocoaPods.
+      - name: Build with CocoaPods
+        working-directory: example
+        env:
+          FLUTTER_SWIFT_PACKAGE_MANAGER: false
+        run: |
+          git checkout -- macos
+          flutter build macos --debug
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

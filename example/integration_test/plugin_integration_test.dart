@@ -79,6 +79,8 @@ void main() {
 
   testWidgets('plays a file from the device', (_) async {
     final directory = await getTemporaryDirectory();
+    // On macOS, this directory does not exist before the first use.
+    await directory.create(recursive: true);
     final file = File('${directory.path}/chime.wav');
     final data = await rootBundle.load('assets/sounds/chime.wav');
     await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
@@ -90,6 +92,7 @@ void main() {
 
   testWidgets('plays a file URI', (_) async {
     final directory = await getTemporaryDirectory();
+    await directory.create(recursive: true);
     final file = File('${directory.path}/chime-uri.wav');
     final data = await rootBundle.load('assets/sounds/chime.wav');
     await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
@@ -193,7 +196,9 @@ void main() {
     );
   });
 
-  testWidgets('reports a URI that iOS cannot play as unavailable', (_) async {
+  testWidgets('reports a URI that iOS and macOS cannot play as unavailable', (
+    _,
+  ) async {
     await expectLater(
       player.play(
         RingtoneSource.uri(Uri.parse('content://media/internal/audio/1')),
@@ -206,7 +211,7 @@ void main() {
         ),
       ),
     );
-  }, skip: !Platform.isIOS);
+  }, skip: Platform.isAndroid);
 
   testWidgets('reports a missing file', (_) async {
     await expectLater(
