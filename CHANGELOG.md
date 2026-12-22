@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Web support, also for WebAssembly builds. Web plays assets and `https://`,
+  `http://`, `blob:` and `data:` URIs. Browsers have no system sounds.
 - macOS support, for macOS 10.15 or later. A notification plays the alert sound
   that the user picked in System Settings, and `systemSounds` lists the system
   alert sounds.

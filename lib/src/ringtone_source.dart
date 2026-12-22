@@ -69,6 +69,9 @@ sealed class RingtoneSource {
   /// On macOS, [RingtoneType.notification] plays the alert sound that the user
   /// picked in System Settings. macOS has no default alarm or ringtone, so the
   /// other types play a system alert sound.
+  ///
+  /// Browsers have no system sounds. On web, this source throws a
+  /// [RingtoneException] with [RingtoneErrorCode.unavailable].
   const factory RingtoneSource.system(
     RingtoneType type, {
     IosSystemSound? iosSound,
@@ -82,15 +85,16 @@ sealed class RingtoneSource {
       AssetRingtoneSource;
 
   /// An audio file on the device, given as an absolute path or a `file://`
-  /// URI.
+  /// URI. Browsers cannot open it: on web, use [RingtoneSource.uri].
   factory RingtoneSource.file(String path) = FileRingtoneSource;
 
   /// A sound at [uri], such as a `content://` URI from the Android ringtone
   /// picker or from [RingtonePlayer.systemSounds].
   ///
   /// Android plays `content://`, `android.resource://` and `file://` URIs.
-  /// iOS and macOS play only `file://` URIs and throw a [RingtoneException]
-  /// with [RingtoneErrorCode.unavailable] for other schemes.
+  /// iOS and macOS play only `file://` URIs. Web plays `https://`, `http://`,
+  /// `blob:` and `data:` URIs. Other schemes throw a [RingtoneException] with
+  /// [RingtoneErrorCode.unavailable].
   factory RingtoneSource.uri(Uri uri) = UriRingtoneSource;
 }
 
