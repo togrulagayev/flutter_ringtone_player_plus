@@ -160,7 +160,12 @@ jobs:
           target: google_apis
           disk-size: 4096M
           working-directory: example
-          script: flutter test integration_test -d emulator-5554 || flutter test integration_test -d emulator-5554
+          # If the emulator disconnects, wait until it is ready before the second attempt.
+          script: >-
+            flutter test integration_test -d emulator-5554 ||
+            { timeout 120 adb -s emulator-5554 wait-for-device shell
+            'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done' &&
+            flutter test integration_test -d emulator-5554; }
 
   ios:
     name: iOS
