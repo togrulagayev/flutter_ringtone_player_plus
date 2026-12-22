@@ -1,4 +1,4 @@
-## Unreleased
+## 1.2.0
 
 - Web support, also for WebAssembly builds. Web plays assets and `https://`,
   `http://`, `blob:` and `data:` URIs. Browsers have no system sounds.
