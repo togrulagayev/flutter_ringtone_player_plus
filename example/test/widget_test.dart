@@ -54,6 +54,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey(DemoSound.ringtone)));
     await tester.tap(find.text('Loop until stopped'));
+    await tester.tap(find.text('Fade in for 5 s'));
     await tester.tap(find.byKey(const ValueKey(SoundUsage.media)));
     await tester.pump();
     await tester.tap(find.text('Play'));
@@ -61,7 +62,11 @@ void main() {
 
     expect(platform.played.single, (
       const RingtoneSource.system(RingtoneType.ringtone),
-      const PlaybackOptions(looping: true, usage: SoundUsage.media),
+      const PlaybackOptions(
+        looping: true,
+        usage: SoundUsage.media,
+        fadeIn: Duration(seconds: 5),
+      ),
     ));
   });
 

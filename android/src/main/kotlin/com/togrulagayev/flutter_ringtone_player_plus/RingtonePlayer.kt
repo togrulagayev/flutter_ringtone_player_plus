@@ -11,6 +11,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import java.io.File
 import java.io.FileNotFoundException
@@ -37,6 +38,7 @@ internal class RingtonePlayer(
     private val audioFocus = AudioFocus(context.getSystemService(AudioManager::class.java)) { stop() }
     private val handler = Handler(Looper.getMainLooper())
     private val timeout = Runnable { stop() }
+    private var fadeIn: Runnable? = null
     private var mediaPlayer: MediaPlayer? = null
     private var pendingStart: CancellableContinuation<Unit>? = null
     private var started = false
@@ -58,7 +60,8 @@ internal class RingtonePlayer(
             player.setAudioAttributes(attributes)
             source.applyTo(player, context)
             player.isLooping = request.looping
-            player.setVolume(request.gain.toFloat(), request.gain.toFloat())
+            val initialGain = if (request.fadeInMillis == null) request.gain.toFloat() else 0f
+            player.setVolume(initialGain, initialGain)
         } catch (e: Exception) {
             release()
             throw when (e) {
@@ -77,6 +80,7 @@ internal class RingtonePlayer(
                 audioFocus.request(request.usage, attributes)
                 it.start()
                 started = true
+                request.fadeInMillis?.let { millis -> startFadeIn(player, request.gain, millis) }
                 request.timeoutMillis?.let { handler.postDelayed(timeout, it) }
                 listener.onStateChanged(PlatformPlaybackState.PLAYING)
                 continuation.resume(Unit)
@@ -137,12 +141,28 @@ internal class RingtonePlayer(
         val player = mediaPlayer ?: return
         mediaPlayer = null
         handler.removeCallbacks(timeout)
+        fadeIn?.let(handler::removeCallbacks)
+        fadeIn = null
         player.release()
         audioFocus.abandon()
         if (started) {
             started = false
             if (notifyStopped) listener.onStateChanged(PlatformPlaybackState.STOPPED)
         }
+    }
+
+    private fun startFadeIn(player: MediaPlayer, gain: Double, durationMillis: Long) {
+        val start = SystemClock.uptimeMillis()
+        val step = object : Runnable {
+            override fun run() {
+                val elapsed = SystemClock.uptimeMillis() - start
+                val volume = fadeInGain(gain, elapsed, durationMillis).toFloat()
+                player.setVolume(volume, volume)
+                if (elapsed < durationMillis) handler.postDelayed(this, FADE_IN_STEP_MILLIS)
+            }
+        }
+        fadeIn = step
+        step.run()
     }
 
     private fun resolve(request: PlatformPlayRequest): Source = when (request.sourceType) {
@@ -217,6 +237,15 @@ internal class RingtonePlayer(
     }
 
     companion object {
+        private const val FADE_IN_STEP_MILLIS = 50L
+
+        // The square makes the loudness rise evenly, as for PlaybackOptions.volume.
+        fun fadeInGain(gain: Double, elapsedMillis: Long, durationMillis: Long): Double {
+            if (elapsedMillis >= durationMillis) return gain
+            val progress = elapsedMillis.toDouble() / durationMillis
+            return gain * progress * progress
+        }
+
         fun ringtoneManagerType(type: PlatformRingtoneType): Int = when (type) {
             PlatformRingtoneType.ALARM -> RingtoneManager.TYPE_ALARM
             PlatformRingtoneType.NOTIFICATION -> RingtoneManager.TYPE_NOTIFICATION

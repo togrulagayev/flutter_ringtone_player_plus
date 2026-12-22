@@ -126,6 +126,19 @@ void main() {
     expect(await player.isPlaying(), isFalse);
   });
 
+  testWidgets('plays a sound with a fade-in', (_) async {
+    await player.play(
+      chime,
+      options: const PlaybackOptions(
+        looping: true,
+        fadeIn: Duration(milliseconds: 500),
+        timeout: Duration(milliseconds: 1500),
+      ),
+    );
+
+    await waitForStates([PlaybackState.playing, PlaybackState.stopped]);
+  });
+
   testWidgets('isPlaying follows the playback', (_) async {
     expect(await player.isPlaying(), isFalse);
 

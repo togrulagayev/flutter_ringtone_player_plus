@@ -104,6 +104,7 @@ class PigeonRingtonePlayer extends RingtonePlayerPlatform {
       options.usageFor(source).name,
     );
     final timeoutMillis = options.timeout?.inMilliseconds;
+    final fadeInMillis = options.fadeIn?.inMilliseconds;
     return switch (source) {
       SystemRingtoneSource(:final type, :final iosSound) => PlatformPlayRequest(
         sourceType: PlatformSourceType.system,
@@ -115,6 +116,7 @@ class PigeonRingtonePlayer extends RingtonePlayerPlatform {
         looping: options.looping,
         usage: usage,
         timeoutMillis: timeoutMillis,
+        fadeInMillis: fadeInMillis,
       ),
       AssetRingtoneSource(:final name, :final package) => PlatformPlayRequest(
         sourceType: PlatformSourceType.asset,
@@ -124,6 +126,7 @@ class PigeonRingtonePlayer extends RingtonePlayerPlatform {
         looping: options.looping,
         usage: usage,
         timeoutMillis: timeoutMillis,
+        fadeInMillis: fadeInMillis,
       ),
       FileRingtoneSource(:final path) => PlatformPlayRequest(
         sourceType: PlatformSourceType.file,
@@ -132,6 +135,7 @@ class PigeonRingtonePlayer extends RingtonePlayerPlatform {
         looping: options.looping,
         usage: usage,
         timeoutMillis: timeoutMillis,
+        fadeInMillis: fadeInMillis,
       ),
       UriRingtoneSource(:final uri) => PlatformPlayRequest(
         sourceType: PlatformSourceType.uri,
@@ -140,6 +144,7 @@ class PigeonRingtonePlayer extends RingtonePlayerPlatform {
         looping: options.looping,
         usage: usage,
         timeoutMillis: timeoutMillis,
+        fadeInMillis: fadeInMillis,
       ),
     };
   }

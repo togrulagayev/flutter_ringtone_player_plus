@@ -160,6 +160,34 @@ final class RingtonePlayerTests: XCTestCase {
     XCTAssertTrue(try player.isPlaying())
   }
 
+  func testAFadeInRaisesTheVolumeFromSilence() async throws {
+    try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true, fadeInMillis: 400))
+    let audioPlayer = try XCTUnwrap(player.player)
+    XCTAssertEqual(audioPlayer.volume, 0)
+
+    try await Task.sleep(nanoseconds: 1_000_000_000)
+
+    XCTAssertEqual(audioPlayer.volume, 1)
+  }
+
+  func testAStoppedSoundDoesNotChangeItsVolume() async throws {
+    try await player.play(request: fileRequest(makeWav(seconds: 1), looping: true, fadeInMillis: 200))
+    let audioPlayer = try XCTUnwrap(player.player)
+    try player.stop()
+    let volume = audioPlayer.volume
+
+    try await Task.sleep(nanoseconds: 400_000_000)
+
+    XCTAssertEqual(audioPlayer.volume, volume)
+  }
+
+  func testTheFadeInGainRisesToTheGain() {
+    XCTAssertEqual(RingtonePlayer.fadeInGain(0.8, elapsed: 0, duration: 2), 0)
+    XCTAssertEqual(RingtonePlayer.fadeInGain(0.8, elapsed: 1, duration: 2), 0.2, accuracy: 0.0001)
+    XCTAssertEqual(RingtonePlayer.fadeInGain(0.8, elapsed: 2, duration: 2), 0.8)
+    XCTAssertEqual(RingtonePlayer.fadeInGain(0.8, elapsed: 3, duration: 2), 0.8)
+  }
+
   func testIsPlayingFollowsThePlayback() async throws {
     let completed = expectation(description: "completed")
     listener.onCompleted = { completed.fulfill() }
@@ -227,10 +255,12 @@ final class RingtonePlayerTests: XCTestCase {
     }
   }
 
-  private func fileRequest(_ url: URL, looping: Bool = false, timeoutMillis: Int64? = nil) -> PlatformPlayRequest {
+  private func fileRequest(
+    _ url: URL, looping: Bool = false, timeoutMillis: Int64? = nil, fadeInMillis: Int64? = nil
+  ) -> PlatformPlayRequest {
     PlatformPlayRequest(
       sourceType: .file, path: url.path, gain: 1, looping: looping, usage: .notification,
-      timeoutMillis: timeoutMillis)
+      timeoutMillis: timeoutMillis, fadeInMillis: fadeInMillis)
   }
 
   private func assertPigeonError(

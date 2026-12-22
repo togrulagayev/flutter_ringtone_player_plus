@@ -153,6 +153,22 @@ void main() {
 
       expect(hostApi.requests.single.timeoutMillis, 1005);
     });
+
+    test('with a fade-in in milliseconds for every source', () async {
+      for (final source in [
+        const RingtoneSource.system(RingtoneType.ringtone),
+        const RingtoneSource.asset('bell.mp3'),
+        RingtoneSource.file('/bell.mp3'),
+        RingtoneSource.uri(Uri.parse('content://media/1')),
+      ]) {
+        await player.play(
+          source,
+          const PlaybackOptions(fadeIn: Duration(seconds: 2)),
+        );
+
+        expect(hostApi.requests.last.fadeInMillis, 2000);
+      }
+    });
   });
 
   test('isPlaying asks the platform', () async {

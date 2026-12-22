@@ -118,6 +118,19 @@ void main() {
     expect(platform.played, isEmpty);
   });
 
+  test('play rejects a fade-in that is not positive', () async {
+    for (final fadeIn in [Duration.zero, const Duration(seconds: -1)]) {
+      await expectLater(
+        player.play(
+          const RingtoneSource.system(RingtoneType.alarm),
+          options: PlaybackOptions(fadeIn: fadeIn),
+        ),
+        throwsArgumentError,
+      );
+    }
+    expect(platform.played, isEmpty);
+  });
+
   test('isPlaying comes from the platform', () async {
     expect(await player.isPlaying(), isFalse);
 

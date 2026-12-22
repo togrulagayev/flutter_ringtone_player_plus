@@ -83,6 +83,7 @@ class _PlayerPageState extends State<PlayerPage> {
   bool _looping = false;
   SoundUsage? _usage;
   Duration? _timeout;
+  bool _fadeIn = false;
   List<SystemSoundInfo>? _deviceSounds;
   SystemSoundInfo? _deviceSound;
   PlaybackState? _state;
@@ -150,6 +151,7 @@ class _PlayerPageState extends State<PlayerPage> {
         looping: _looping,
         usage: _usage,
         timeout: _timeout,
+        fadeIn: _fadeIn ? const Duration(seconds: 5) : null,
       ),
     );
   });
@@ -236,6 +238,14 @@ class _PlayerPageState extends State<PlayerPage> {
                 title: const Text('Loop until stopped'),
                 value: _looping,
                 onChanged: (value) => setState(() => _looping = value),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                activeTrackColor: _signal,
+                activeThumbColor: _ink,
+                title: const Text('Fade in for 5 s'),
+                value: _fadeIn,
+                onChanged: (value) => setState(() => _fadeIn = value),
               ),
             ],
           ),

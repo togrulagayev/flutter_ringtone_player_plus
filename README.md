@@ -16,7 +16,7 @@ and iOS, with looping, volume and playback state.
 - A list of the sounds on the device, for a sound picker in your app
 - Flutter assets, audio files and URIs, such as a `content://` URI from the
   Android ringtone picker
-- Looping, a time limit, a volume scale that matches how loud sounds are
+- Looping, a time limit, a fade-in, a volume scale that matches how loud sounds are
   perceived, and alarm, notification, ringtone or media audio
 - One player for all isolates and Flutter engines of the app, so the UI can
   stop a sound that a background task started
@@ -33,7 +33,7 @@ and iOS, with looping, volume and playback state.
 | Sound list | Alarms, notifications and ringtones of the device | Built-in sounds |
 | Assets and files | ✓ | ✓ |
 | URIs | `content://`, `android.resource://`, `file://` | `file://` |
-| Looping, volume, time limit and stop | ✓ | ✓ |
+| Looping, volume, fade-in, time limit and stop | ✓ | ✓ |
 | Playback events and `isPlaying()` | ✓ | ✓ |
 | Swift Package Manager | – | ✓ |
 
@@ -64,7 +64,8 @@ await player.play(
 );
 ```
 
-Let the user pick a sound of the device, and stop it after 30 seconds:
+Let the user pick a sound of the device. Raise its volume for 5 seconds, and
+stop it after 30 seconds:
 
 ```dart
 final sounds = await player.systemSounds(RingtoneType.alarm);
@@ -73,6 +74,7 @@ await player.play(
   sounds.first.source,
   options: const PlaybackOptions(
     looping: true,
+    fadeIn: Duration(seconds: 5),
     timeout: Duration(seconds: 30),
   ),
 );
