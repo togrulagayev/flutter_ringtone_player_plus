@@ -12,7 +12,7 @@ dependencies:
   flutter_ringtone_player_plus:
     path: ../
   material_ui: ^1.14.0
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
 
 dev_dependencies:
   flutter_lints: ^6.0.0
